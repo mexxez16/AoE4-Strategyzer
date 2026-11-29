@@ -1,6 +1,6 @@
 # Maintainer: Max Pestemer <max.pestemer@gmail.com>
 pkgname=aoe4-strategyzer
-pkgver=0.12
+pkgver=0.12.0
 pkgrel=1
 pkgdesc="Strategy helper for Age of Empires IV: build orders, tierlists, matchups"
 arch=('x86_64')

@@ -1,6 +1,6 @@
 [package]
 name = "aoe4-strategyzer"
-version = "0.12"
+version = "0.12.0"
 description = "Age of Empires 4 Strategy Manager"
 authors = ["AoE4 Strategyzer"]
 license = ""

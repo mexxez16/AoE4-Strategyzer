@@ -46,8 +46,8 @@ User-generated data lives outside the app and survives updates.
 
 Download the latest installer directly:
 
-- [**AoE4 Strategyzer Setup** (NSIS installer, recommended)](https://github.com/mexxez16/AoE4-Strategyzer/releases/latest/download/AoE4.Strategyzer_0.12_x64-setup.exe)
-- [**AoE4 Strategyzer** (MSI, alternative)](https://github.com/mexxez16/AoE4-Strategyzer/releases/latest/download/AoE4.Strategyzer_0.12_x64_en-US.msi)
+- [**AoE4 Strategyzer Setup** (NSIS installer, recommended)](https://github.com/mexxez16/AoE4-Strategyzer/releases/latest/download/AoE4.Strategyzer_0.12.0_x64-setup.exe)
+- [**AoE4 Strategyzer** (MSI, alternative)](https://github.com/mexxez16/AoE4-Strategyzer/releases/latest/download/AoE4.Strategyzer_0.12.0_x64_en-US.msi)
 
 Or browse all files on the [Releases](https://github.com/mexxez16/AoE4-Strategyzer/releases) page.
 
@@ -61,10 +61,10 @@ Or browse all files on the [Releases](https://github.com/mexxez16/AoE4-Strategyz
 
 ### Arch Linux / CachyOS
 
-Download the [pacman package](https://github.com/mexxez16/AoE4-Strategyzer/releases/latest/download/aoe4-strategyzer-0.12-1-x86_64.pkg.tar.zst) and install it:
+Download the [pacman package](https://github.com/mexxez16/AoE4-Strategyzer/releases/latest/download/aoe4-strategyzer-0.12.0-1-x86_64.pkg.tar.zst) and install it:
 
 ```bash
-sudo pacman -U aoe4-strategyzer-0.12-1-x86_64.pkg.tar.zst
+sudo pacman -U aoe4-strategyzer-0.12.0-1-x86_64.pkg.tar.zst
 ```
 
 Installs for new setups and upgrades existing ones. See [CachyOS/INSTALL.md](CachyOS/INSTALL.md) for details.
