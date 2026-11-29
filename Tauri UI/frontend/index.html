@@ -53,9 +53,9 @@
                     <p>Regard a build order as merely the opening gambit of a grand campaign. Remember well: the unforeseen stratagems of your adversary may yet confound your plans! Therefore, maintain vigilant reconnaissance, adapt with prudence, and seize the initiative to outmanoeuvre your foe.</p>
                 </div>
                 <div class="quick-match-setup">
-                    <h3>Match Setup</h3>
+                    <h3>1vs1 Strategy Choice <span class="info-tip" data-tooltip="Pick your civilization, the opponent and the map — the list below shows the build orders and notes that fit this 1vs1 matchup. Map Pool, Map Type and Map sit in one row: the pool selects which maps are offered, the map type narrows them further.">ⓘ</span></h3>
                     <div class="setup-grid">
-                        <div class="setup-item">
+                        <div class="setup-item setup-item-half">
                             <label>My Civilization</label>
                             <div class="custom-dropdown" id="my-civ-dropdown">
                                 <div class="dropdown-selected" onclick="toggleCustomDropdown('my-civ')">
@@ -68,7 +68,7 @@
                             </div>
                             <input type="hidden" id="my-civ" value="">
                         </div>
-                        <div class="setup-item">
+                        <div class="setup-item setup-item-half">
                             <label>Opponent Civilization</label>
                             <div class="custom-dropdown" id="opponent-civ-dropdown">
                                 <div class="dropdown-selected" onclick="toggleCustomDropdown('opponent-civ')">
@@ -82,17 +82,20 @@
                             <input type="hidden" id="opponent-civ" value="">
                         </div>
                         <div class="setup-item">
-                            <label>Map</label>
-                            <div class="custom-dropdown" id="map-select-dropdown">
-                                <div class="dropdown-selected" onclick="toggleCustomDropdown('map-select')">
-                                    <span id="map-select-text">Select map...</span>
+                            <label>Map Pool <span class="info-tip" data-tooltip="Which map pool the Map dropdown offers: Ranked, Team Ranked, a custom pool, or all maps. Custom pools can be created on the Maps tab.">ⓘ</span></label>
+                            <div class="custom-dropdown" id="match-pool-dropdown">
+                                <div class="dropdown-selected" onclick="toggleCustomDropdown('match-pool')">
+                                    <span id="match-pool-text">Ranked</span>
                                     <span class="dropdown-arrow">▼</span>
                                 </div>
-                                <div class="dropdown-options" id="map-select-options">
-                                    <!-- Options will be populated by JavaScript -->
+                                <div class="dropdown-options" id="match-pool-options">
+                                    <!-- Rebuilt by populateMatchPoolOptions() incl. custom pools -->
+                                    <div class="dropdown-option" onclick="selectMatchPool('ranked', 'Ranked')">Ranked</div>
+                                    <div class="dropdown-option" onclick="selectMatchPool('team-ranked', 'Team Ranked')">Team Ranked</div>
+                                    <div class="dropdown-option" onclick="selectMatchPool('all', 'All Pools')">All Pools</div>
                                 </div>
                             </div>
-                            <input type="hidden" id="map-select" value="">
+                            <input type="hidden" id="match-pool" value="ranked">
                         </div>
                         <div class="setup-item">
                             <label>Map Type</label>
@@ -112,19 +115,17 @@
                             <input type="hidden" id="map-type" value="">
                         </div>
                         <div class="setup-item">
-                            <label>Map Pool</label>
-                            <div class="custom-dropdown" id="match-pool-dropdown">
-                                <div class="dropdown-selected" onclick="toggleCustomDropdown('match-pool')">
-                                    <span id="match-pool-text">Ranked</span>
+                            <label>Map <span class="info-tip" data-tooltip="Only maps from the selected Map Pool that match the selected Map Type are listed here.">ⓘ</span></label>
+                            <div class="custom-dropdown" id="map-select-dropdown">
+                                <div class="dropdown-selected" onclick="toggleCustomDropdown('map-select')">
+                                    <span id="map-select-text">Select map...</span>
                                     <span class="dropdown-arrow">▼</span>
                                 </div>
-                                <div class="dropdown-options" id="match-pool-options">
-                                    <div class="dropdown-option" onclick="selectMatchPool('ranked', 'Ranked')">Ranked</div>
-                                    <div class="dropdown-option" onclick="selectMatchPool('team-ranked', 'Team Ranked')">Team Ranked</div>
-                                    <div class="dropdown-option" onclick="selectMatchPool('all', 'All Pools')">All Pools</div>
+                                <div class="dropdown-options" id="map-select-options">
+                                    <!-- Options will be populated by JavaScript -->
                                 </div>
                             </div>
-                            <input type="hidden" id="match-pool" value="ranked">
+                            <input type="hidden" id="map-select" value="">
                         </div>
                     </div>
                     
@@ -666,7 +667,10 @@
                 <div class="civs-header">
                     <div class="civs-header-left">
                         <img id="civs-header-flag" src="" alt="" class="civs-header-flag" style="display: none;">
-                        <h2 id="civs-header-name">Select a civilization</h2>
+                        <div class="civs-header-titles">
+                            <h2 id="civs-header-name">Select a civilization</h2>
+                            <p class="civs-header-desc">Per-civilization notes, strength timeline and build orders. The 1vs1 Strategy Choice and the build order list below appear once you select a civilization here.</p>
+                        </div>
                     </div>
                     <div class="civs-header-right">
                         <label>Civilization</label>
@@ -772,10 +776,54 @@
                 <!-- Tierlist Toggle Buttons -->
                 <div class="tierlist-toggle">
                     <button class="toggle-btn active" data-view="general" onclick="showTierlist('general')">General Tierlist</button>
+                    <button class="toggle-btn" data-view="1v1" onclick="showTierlist('1v1')">1vs1 Tierlist</button>
                     <button class="toggle-btn" data-view="team-game" onclick="showTierlist('team-game')">Team Game Tierlist</button>
                     <button class="toggle-btn" data-view="personal" onclick="showTierlist('personal')">My Civilization Tierlist</button>
+                    <button class="toggle-btn" data-view="profile" onclick="showTierlist('profile')">Civ Tierlist Profile</button>
                 </div>
-                
+
+                <!-- 1vs1 Tierlist: civ tiers, filterable by playstyle type, map type and map -->
+                <div id="one-vs-one-tierlist" class="tierlist-view" style="display: none;">
+                    <p class="tierlist-info">1vs1 civ tierlist — filter by playstyle type, map type or a concrete map, then drag flags to assign tiers (S = Best, D = Worst). Each filter combination is its own tierlist.</p>
+                    <div class="team-game-controls">
+                        <div class="team-control">
+                            <label>Playstyle Type</label>
+                            <div class="custom-dropdown" id="ov1-type-dropdown">
+                                <input type="hidden" id="ov1-type" value="">
+                                <div class="dropdown-selected" onclick="toggleCustomDropdown('ov1-type')">
+                                    <span id="ov1-type-text">All Types</span>
+                                    <span class="dropdown-arrow">▼</span>
+                                </div>
+                                <div class="dropdown-options" id="ov1-type-options"></div>
+                            </div>
+                        </div>
+                        <div class="team-control">
+                            <label>Map Type</label>
+                            <div class="custom-dropdown" id="ov1-map-type-dropdown">
+                                <input type="hidden" id="ov1-map-type" value="">
+                                <div class="dropdown-selected" onclick="toggleCustomDropdown('ov1-map-type')">
+                                    <span id="ov1-map-type-text">General (all maps)</span>
+                                    <span class="dropdown-arrow">▼</span>
+                                </div>
+                                <div class="dropdown-options" id="ov1-map-type-options"></div>
+                            </div>
+                        </div>
+                        <div class="team-control ov1-map-control">
+                            <label for="ov1-map-search">Map (search)</label>
+                            <input type="text" id="ov1-map-search" class="form-input" placeholder="Type to search maps..." oninput="onOv1MapSearchInput()" onfocus="onOv1MapSearchInput()" onkeydown="onOv1MapSearchKeydown(event)" autocomplete="off">
+                            <div class="custom-dropdown" id="ov1-map-dropdown">
+                                <input type="hidden" id="ov1-map" value="">
+                                <div class="dropdown-selected" onclick="toggleOv1MapDropdown()">
+                                    <span id="ov1-map-text">All Maps</span>
+                                    <span class="dropdown-arrow">▼</span>
+                                </div>
+                                <div class="dropdown-options" id="ov1-map-options"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="tierlist-host-1v1"></div>
+                </div>
+
                 <!-- General Tierlist -->
                 <div id="general-tierlist" class="tierlist-view">
                     <p class="tierlist-info">Drag flags to assign civilizations to tiers (S = Best, D = Worst)</p>
@@ -793,15 +841,48 @@
                     <p class="tierlist-info">Rate civilizations per game size and role</p>
                     <div class="team-game-controls">
                         <div class="team-control">
-                            <label for="team-game-size">Game Size</label>
-                            <select id="team-game-size" onchange="onTeamGameSettingChange()"></select>
+                            <label>Game Size</label>
+                            <div class="custom-dropdown" id="team-game-size-dropdown">
+                                <input type="hidden" id="team-game-size" value="2v2">
+                                <div class="dropdown-selected" onclick="toggleCustomDropdown('team-game-size')">
+                                    <span id="team-game-size-text">2v2</span>
+                                    <span class="dropdown-arrow">▼</span>
+                                </div>
+                                <div class="dropdown-options" id="team-game-size-options"></div>
+                            </div>
                         </div>
                         <div class="team-control">
-                            <label for="team-game-role">Role</label>
-                            <select id="team-game-role" onchange="onTeamGameSettingChange()"></select>
+                            <label>Role</label>
+                            <div class="custom-dropdown" id="team-game-role-dropdown">
+                                <input type="hidden" id="team-game-role" value="default">
+                                <div class="dropdown-selected" onclick="toggleCustomDropdown('team-game-role')">
+                                    <span id="team-game-role-text">Allround</span>
+                                    <span class="dropdown-arrow">▼</span>
+                                </div>
+                                <div class="dropdown-options" id="team-game-role-options"></div>
+                            </div>
                         </div>
                     </div>
                     <div id="tierlist-host-team-game"></div>
+                </div>
+
+                <!-- Civ Tierlist Profile: tier of one civ across all tierlist types & subtypes -->
+                <div id="civ-tierlist-profile" class="tierlist-view" style="display: none;">
+                    <p class="tierlist-info">Shows in which tier the selected civilization is placed in each tierlist type and subtype</p>
+                    <div class="team-game-controls">
+                        <div class="team-control">
+                            <label>Civilization</label>
+                            <div class="custom-dropdown" id="profile-civ-select-dropdown">
+                                <input type="hidden" id="profile-civ-select" value="">
+                                <div class="dropdown-selected" onclick="toggleCustomDropdown('profile-civ-select')">
+                                    <span id="profile-civ-select-text">Select civilization...</span>
+                                    <span class="dropdown-arrow">▼</span>
+                                </div>
+                                <div class="dropdown-options" id="profile-civ-select-options"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="civ-tierlist-profile-content" class="civ-tierlist-profile"></div>
                 </div>
 
                 <div class="tierlist-actions">
@@ -819,6 +900,7 @@
                 
                 <!-- Map Pools Display -->
                 <div class="map-pools">
+                    <p class="pool-legend">In a pool: <strong>Remove</strong> takes the map out of this pool only (it stays in All Maps) · <strong>Delete</strong> deletes the map entirely from all pools <span class="info-tip" data-tooltip="Remove = only removes the map from this pool; the map itself stays in the All Maps list. Delete = deletes the map completely (from every pool). Default maps are only hidden and reappear after a reset of user data; custom maps are really deleted.">ⓘ</span></p>
                     <div class="map-pool">
                         <div class="map-pool-head-row">
                             <h3>Ranked Map Pool</h3>
@@ -851,7 +933,18 @@
                         </div>
                     </div>
                 </div>
-                
+
+                <!-- Custom Map Pools (e.g. for events / tournaments) -->
+                <div class="custom-pools">
+                    <div class="map-pool-head-row">
+                        <h3>Custom Map Pools <span class="info-tip" data-tooltip="Create your own map pools, e.g. for a tournament or event map list. Custom pools also appear in the Map Pool dropdown of the 1vs1 Strategy Choice.">ⓘ</span></h3>
+                        <button class="btn-secondary btn-small map-pool-add-btn" onclick="window.createCustomPool()">+ New Pool</button>
+                    </div>
+                    <div id="custom-pools-list" class="custom-pools-list">
+                        <!-- Custom pools will be displayed here -->
+                    </div>
+                </div>
+
                 <!-- Add/Edit Map Form -->
                 <div class="map-manager">
                     <h3>Add/Edit Map</h3>
@@ -889,6 +982,9 @@
                                     <label class="checkbox-label">
                                         <input type="checkbox" id="map-team-ranked-pool"> Team Ranked Map Pool
                                     </label>
+                                    <div id="map-custom-pools" class="map-custom-pools">
+                                        <!-- Custom pool checkboxes will be generated here -->
+                                    </div>
                                 </div>
                             </div>
                             
@@ -1103,7 +1199,8 @@
                     <!-- Sync Section -->
                     <div class="sync-section">
                         <div class="matchup-action-buttons">
-                            <button id="sync-matchups-btn" class="matchup-action-btn" onclick="syncMatchupsFromBuildOrders()">
+                            <button id="sync-matchups-btn" class="matchup-action-btn" onclick="syncMatchupsFromBuildOrders()"
+                                    title="Scans all build orders for their opponent civilizations and adds the build order to the Recommended Build Orders of each matchup. Example: the build order &quot;Fast Castle&quot; (French) with opponents [English, HRE] is added to French vs English and French vs HRE. Existing notes and build orders are kept — nothing is overwritten.">
                                 <div class="matchup-action-icon">
                                     <img src="Icons/Synchronization-Button-Icon_1_web.png" alt="Sync Icon">
                                 </div>
@@ -1113,7 +1210,10 @@
                         </div>
                         <div id="sync-status" class="sync-status"></div>
                         <small class="sync-help">
-                            <strong>Sync:</strong> Updates matchup data based on opponent civilizations in build orders.
+                            <strong>Sync Matchups:</strong> scans all build orders for their opponent civilizations and adds each build order to the
+                            <em>Recommended Build Orders</em> of every matchup it belongs to — existing notes and assignments are kept, nothing is overwritten.<br>
+                            <strong>Example:</strong> build order &quot;Fast Castle&quot; (French) with opponents [English, HRE] &rarr; after sync it appears under
+                            <em>French vs English</em> and <em>French vs HRE</em> in the Home tab and the Matchup tab.
                         </small>
                     </div>
                 </div>
@@ -1169,8 +1269,10 @@
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>&copy; 2026 AoE4 Strategyzer | For Age of Empires IV Community | 
-                <span class="footer-disclaimer">Unofficial Fan Tool - Not affiliated with Microsoft or World's Edge</span></p>
+                <p>&copy; 2026 AoE4 Strategyzer | For Age of Empires IV Community</p>
+                <p class="footer-disclaimer">Age of Empires IV &copy; Microsoft Corporation.<br>
+                This project was created under Microsoft&rsquo;s &ldquo;Game Content Usage Rules&rdquo; using assets from Age of Empires IV, and it is not endorsed by or affiliated with Microsoft or Worlds Edge.</p>
+                <p class="footer-license"><a href="https://github.com/mexxez16/AoE4-Strategyzer/blob/main/LICENSE" target="_blank" rel="noopener">License</a> &mdash; Released under the MIT License. (<a href="https://github.com/mexxez16/AoE4-Strategyzer/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>).</p>
             </div>
         </footer>
     </div>

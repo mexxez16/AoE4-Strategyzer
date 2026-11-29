@@ -39,3 +39,6 @@ Tauri UI/frontend/maps/maps-data.json
 Thumbs.db
 desktop.ini
 cdp-layout-check.js
+
+# Dev window state (never shipped; release writes to APPDATA only)
+window-state.json

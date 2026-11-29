@@ -32,6 +32,30 @@ async function openExternalUrl(url) {
 }
 window.openExternalUrl = openExternalUrl;
 
+// Confirm dialog that actually respects Cancel inside the Tauri webview.
+// window.confirm() is unreliable in webviews (can return truthy without a
+// real dialog), so in Tauri we use the native dialog plugin instead.
+async function confirmAction(message, title = 'Confirm') {
+    if (window.__TAURI__ && window.__TAURI__.dialog && typeof window.__TAURI__.dialog.confirm === 'function') {
+        try {
+            return await window.__TAURI__.dialog.confirm(message, { title: title, kind: 'warning', okLabel: 'Ok', cancelLabel: 'Cancel' });
+        } catch (e) {
+            console.error('dialog.confirm failed, falling back to window.confirm:', e);
+        }
+    }
+    return window.confirm(message);
+}
+window.confirmAction = confirmAction;
+
+// Non-Tauri fallback stubs: tauri-adapter.js only defines these in Tauri mode;
+// without them the DOMContentLoaded init would crash in a plain browser.
+if (typeof window.updateFileAccessStatus !== 'function') {
+    window.updateFileAccessStatus = function() {};
+    window.checkFileAccessStatus = function() {};
+    window.showSetupHint = function() {};
+    window.showNoSaveWarning = function() {};
+}
+
 // Route "Open Guide"/"bo-link" anchors through the system browser in Tauri mode
 document.addEventListener('click', function(event) {
     const anchor = event.target.closest && event.target.closest('a[href^="http"]');
@@ -69,7 +93,7 @@ function showSection(sectionName) {
         checkFileAccessStatus('matchup');
     }
 
-    // Civs tab embeds the shared Build Orders filter and Match Setup at its bottom.
+    // Civs tab embeds the shared Build Orders filter and 1vs1 Strategy Choice at its bottom.
     if (sectionName === 'civs') {
         if (typeof moveBuildOrdersToCivs === 'function') moveBuildOrdersToCivs();
         if (typeof moveMatchSetupToCivs === 'function') moveMatchSetupToCivs();
@@ -219,8 +243,9 @@ async function initializeQuickMatchSetup() {
     // Wait for maps to be loaded
     await loadQuickMatchMaps();
     console.log('Quick Match maps loaded:', window.quickMatchMaps?.length || 0, 'maps');
+    populateMatchPoolOptions();
     populateMapDropdown();
-    console.log('Map dropdown populated');
+    console.log('Map pool + map dropdowns populated');
 }
 
 // Load maps data for Quick Match Setup
@@ -286,14 +311,36 @@ function getMatchPoolFilter() {
     return el && el.value ? el.value : 'ranked';
 }
 
-// Maps of the selected pool, sorted alphabetically
+// Maps of the selected pool AND selected map type, sorted alphabetically.
+// Pool values: 'ranked' | 'team-ranked' | 'custom:<poolId>' | 'all'.
 function getMatchPoolFilteredMaps() {
     const pool = getMatchPoolFilter();
+    const mapTypeEl = document.getElementById('map-type');
+    const mapType = mapTypeEl && mapTypeEl.value ? mapTypeEl.value : '';
     return (window.quickMatchMaps || []).filter(m => {
-        if (pool === 'ranked') return m.isRanked;
-        if (pool === 'team-ranked') return m.isTeamRanked;
+        if (pool === 'ranked' && !m.isRanked) return false;
+        if (pool === 'team-ranked' && !m.isTeamRanked) return false;
+        if (pool.startsWith('custom:') && !(m.customPools || []).includes(pool.slice('custom:'.length))) return false;
+        if (pool !== 'all' && pool !== 'ranked' && pool !== 'team-ranked' && !pool.startsWith('custom:')) return false;
+        if (mapType && m.type !== mapType) return false;
         return true;
     }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Rebuild the Map Pool dropdown options (ranked / team-ranked / all + custom pools)
+function populateMatchPoolOptions() {
+    const optionsContainer = document.getElementById('match-pool-options');
+    if (!optionsContainer) return;
+    const current = getMatchPoolFilter();
+    const customDefs = (typeof getCustomPoolDefs === 'function') ? getCustomPoolDefs() : [];
+    let html = '';
+    const opt = (value, label) =>
+        `<div class="dropdown-option${current === value ? ' selected' : ''}" onclick="selectMatchPool('${value.replace(/'/g, "\\'")}', '${label.replace(/'/g, "\\'")}')">${label}</div>`;
+    html += opt('ranked', 'Ranked');
+    html += opt('team-ranked', 'Team Ranked');
+    customDefs.forEach(def => { html += opt('custom:' + def.id, def.name + ' (custom)'); });
+    html += opt('all', 'All Pools');
+    optionsContainer.innerHTML = html;
 }
 
 // Pool selection in Quick Match Setup
@@ -828,6 +875,20 @@ function selectMapType(value, text) {
         mapTypeSelect.value = value;
         mapTypeText.textContent = text;
         closeCustomDropdown('map-type');
+        // The map type now also filters the Map dropdown: reset the map
+        // selection when the selected map no longer matches the type
+        const selectedMapId = document.getElementById('map-select')?.value;
+        if (selectedMapId && !getMatchPoolFilteredMaps().some(m => m.id === selectedMapId)) {
+            const mapHidden = document.getElementById('map-select');
+            const mapText = document.getElementById('map-select-text');
+            if (mapHidden) mapHidden.value = '';
+            if (mapText) mapText.textContent = 'Select map...';
+            if (typeof updateDropdownSelectionVisual === 'function') {
+                updateDropdownSelectionVisual('map-select', '');
+            }
+            hideMapInfo();
+        }
+        populateMapDropdown();
         
         // Update visual selection state
         if (typeof updateDropdownSelectionVisual === 'function') {
@@ -865,3 +926,6 @@ window.loadMatchupInfoForHome = loadMatchupInfoForHome;
 window.selectMap = selectMap;
 window.selectMapType = selectMapType;
 window.closeCustomDropdown = closeCustomDropdown;
+window.getMatchPoolFilteredMaps = getMatchPoolFilteredMaps;
+window.populateMatchPoolOptions = populateMatchPoolOptions;
+window.populateMapDropdown = populateMapDropdown;

@@ -54,6 +54,29 @@ function populateCustomDropdownOptions(dropdownId) {
         return;
     }
 
+    // 1v1 tierlist filter dropdowns are populated by tierlist.js
+    // (must be checked BEFORE clearing the container!)
+    if (dropdownId === 'ov1-type') {
+        if (typeof populateOv1TypeOptions === 'function') populateOv1TypeOptions();
+        return;
+    }
+    if (dropdownId === 'ov1-map') {
+        if (typeof renderOv1MapOptions === 'function') renderOv1MapOptions();
+        return;
+    }
+    if (dropdownId === 'ov1-map-type') {
+        if (typeof populateOv1MapTypeOptions === 'function') populateOv1MapTypeOptions();
+        return;
+    }
+    if (dropdownId === 'team-game-size' || dropdownId === 'team-game-role') {
+        if (typeof populateTeamGameControls === 'function') populateTeamGameControls();
+        return;
+    }
+    if (dropdownId === 'profile-civ-select') {
+        if (typeof populateProfileCivSelect === 'function') populateProfileCivSelect();
+        return;
+    }
+
     const optionsContainer = document.getElementById(dropdownId + '-options');
 
     // Clear existing options

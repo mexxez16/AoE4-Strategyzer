@@ -11,6 +11,9 @@ let tierOrder = {};
 
 let currentTierlistType = 'general';
 let teamGameSize = '2v2';
+let oneVsOneMapType = ''; // '' = all map types, otherwise a map type id
+let oneVsOneType = '';    // '' = all playstyle types, otherwise a playstyle type
+let oneVsOneMapId = '';   // '' = all maps, otherwise a concrete map id
 let teamGameRole = 'default';
 let draggedCiv = null;
 let tierDragDropEnabled = false; // Flag to prevent duplicate event listeners
@@ -52,6 +55,8 @@ const TEAM_GAME_ROLES = [
 function currentSlug() {
     if (currentTierlistType === 'general') return 'general';
     if (currentTierlistType === 'personal') return 'personal';
+    if (currentTierlistType === '1v1') return oneVsOneSlug();
+    if (currentTierlistType === 'profile') return 'general'; // read-only view
     return teamGameSlug(teamGameSize, teamGameRole);
 }
 
@@ -163,7 +168,7 @@ function emptyTiers(slug) {
 }
 
 // Show specific tierlist
-function showTierlist(type) {
+async function showTierlist(type) {
     currentTierlistType = type;
 
     // Update buttons
@@ -176,30 +181,79 @@ function showTierlist(type) {
     // Show/hide tierlists
     const views = {
         'general': document.getElementById('general-tierlist'),
+        '1v1': document.getElementById('one-vs-one-tierlist'),
         'team-game': document.getElementById('team-game-tierlist'),
-        'personal': document.getElementById('personal-tierlist')
+        'personal': document.getElementById('personal-tierlist'),
+        'profile': document.getElementById('civ-tierlist-profile')
     };
     Object.entries(views).forEach(([view, el]) => {
         if (el) el.style.display = view === type ? 'block' : 'none';
     });
 
+    // Save/Reset/Export/Import only apply to editable tierlists, not the read-only profile
+    const actions = document.querySelector('.tierlist-actions');
+    if (actions) actions.style.display = type === 'profile' ? 'none' : '';
+
     if (type === 'team-game') {
         populateTeamGameControls();
+        await ensureTierlistLoaded(currentSlug());
+        populateTierlist();
+    } else if (type === '1v1') {
+        populateOneVsOneControls();
+        await ensureTierlistLoaded(currentSlug());
+        populateTierlist();
+    } else if (type === 'profile') {
+        populateProfileCivSelect();
+        await loadProfileData();
+        renderCivTierlistProfile();
+    } else {
+        populateTierlist();
     }
-
-    populateTierlist();
 }
 
-// Populate the size/role dropdowns of the team-game view
-function populateTeamGameControls() {
-    const sizeSelect = document.getElementById('team-game-size');
-    const roleSelect = document.getElementById('team-game-role');
-    if (!sizeSelect || !roleSelect) return;
 
-    sizeSelect.innerHTML = TEAM_GAME_SIZES.map(size =>
-        `<option value="${size}" ${size === teamGameSize ? 'selected' : ''}>${size}</option>`).join('');
-    roleSelect.innerHTML = TEAM_GAME_ROLES.map(role =>
-        `<option value="${role.id}" ${role.id === teamGameRole ? 'selected' : ''}>${role.label}</option>`).join('');
+// Populate the size/role dropdowns of the team-game view (custom dropdowns)
+function populateTeamGameControls() {
+    const sizeOptions = document.getElementById('team-game-size-options');
+    const roleOptions = document.getElementById('team-game-role-options');
+    if (!sizeOptions || !roleOptions) return;
+
+    sizeOptions.innerHTML = TEAM_GAME_SIZES.map(size =>
+        `<div class="dropdown-option${size === teamGameSize ? ' selected' : ''}" data-value="${size}" onclick="selectTeamGameSize('${size}', '${size}')">${size}</div>`).join('');
+    roleOptions.innerHTML = TEAM_GAME_ROLES.map(role =>
+        `<div class="dropdown-option${role.id === teamGameRole ? ' selected' : ''}" data-value="${role.id}" onclick="selectTeamGameRole('${role.id}', '${role.label}')">${role.label}</div>`).join('');
+
+    const sizeText = document.getElementById('team-game-size-text');
+    const roleText = document.getElementById('team-game-role-text');
+    if (sizeText) sizeText.textContent = teamGameSize;
+    if (roleText) {
+        const role = TEAM_GAME_ROLES.find(r => r.id === teamGameRole);
+        roleText.textContent = role ? role.label : teamGameRole;
+    }
+    const sizeHidden = document.getElementById('team-game-size');
+    const roleHidden = document.getElementById('team-game-role');
+    if (sizeHidden) sizeHidden.value = teamGameSize;
+    if (roleHidden) roleHidden.value = teamGameRole;
+}
+
+async function selectTeamGameSize(value, label) {
+    const hidden = document.getElementById('team-game-size');
+    const text = document.getElementById('team-game-size-text');
+    if (hidden) hidden.value = value;
+    if (text) text.textContent = label;
+    if (typeof closeCustomDropdown === 'function') closeCustomDropdown('team-game-size');
+    if (typeof updateDropdownSelectionVisual === 'function') updateDropdownSelectionVisual('team-game-size', value);
+    await onTeamGameSettingChange();
+}
+
+async function selectTeamGameRole(value, label) {
+    const hidden = document.getElementById('team-game-role');
+    const text = document.getElementById('team-game-role-text');
+    if (hidden) hidden.value = value;
+    if (text) text.textContent = label;
+    if (typeof closeCustomDropdown === 'function') closeCustomDropdown('team-game-role');
+    if (typeof updateDropdownSelectionVisual === 'function') updateDropdownSelectionVisual('team-game-role', value);
+    await onTeamGameSettingChange();
 }
 
 // Called when the size/role dropdowns change
@@ -231,16 +285,24 @@ function populateTierlist() {
     renderTierlistView(slug);
 }
 
+// Which host element renders a slug: general/personal have their own,
+// 1v1 (and its map-type subtypes) share one host, team-game slugs share one
+function hostIdForSlug(slug) {
+    if (slug === 'general') return 'tierlist-host-general';
+    if (slug === 'personal') return 'tierlist-host-personal';
+    if (slug === '1v1' || slug.startsWith('1v1-')) return 'tierlist-host-1v1';
+    return 'tierlist-host-team-game';
+}
+
 // Render the tierlist of a slug into its static host element
 function renderTierlistView(slug) {
-    const isTeamGame = slug !== 'general' && slug !== 'personal';
-    const hostId = isTeamGame ? 'tierlist-host-team-game' : `tierlist-host-${slug}`;
+    const hostId = hostIdForSlug(slug);
     const host = document.getElementById(hostId);
     if (!host) return;
 
     host.innerHTML = '';
 
-    const data = tierlistData[slug];
+    const data = tierlistData[slug] || {};
     const order = getTierOrder(slug);
 
     const container = document.createElement('div');
@@ -362,7 +424,7 @@ async function addCustomTier(slug) {
 }
 
 async function deleteCustomTier(slug, tierId) {
-    if (!confirm(`Remove tier "${tierId}"? Its civilizations become unassigned.`)) return;
+    if (!(await confirmAction(`Remove tier "${tierId}"? Its civilizations become unassigned.`))) return;
 
     tierOrder[slug] = tierOrder[slug].filter(t => t !== tierId);
     delete tierlistData[slug][tierId];
@@ -507,11 +569,28 @@ function handleDrop(e) {
     const tier = tierRow ? tierRow.dataset.tier : null;
     const civId = draggedCiv.dataset.civId;
 
-    // Update data structure
-    updateTierlistData(civId, tier, slug);
+    // Dropped on a chip? Insert before/after it so positions within a tier
+    // can be reordered by drag & drop (left half = before, right half = after)
+    let beforeCivId = null;
+    const chip = e.target.closest('.civ-chip');
+    if (chip && chip !== draggedCiv && chip.parentNode === tierContainer) {
+        const rect = chip.getBoundingClientRect();
+        if (e.clientX <= rect.left + rect.width / 2) {
+            beforeCivId = chip.dataset.civId;
+        } else {
+            const next = chip.nextElementSibling;
+            beforeCivId = (next && next.classList.contains('civ-chip')) ? next.dataset.civId : null;
+        }
+    }
 
-    // Move the element
-    tierContainer.appendChild(draggedCiv);
+    // Update data structure
+    updateTierlistData(civId, tier, slug, beforeCivId);
+
+    // Move the element to the computed position
+    const refChip = beforeCivId
+        ? tierContainer.querySelector(`.civ-chip[data-civ-id="${beforeCivId}"]`)
+        : null;
+    tierContainer.insertBefore(draggedCiv, refChip);
 
     return false;
 }
@@ -538,9 +617,10 @@ function handleDragEnd(e) {
 }
 
 // Update tierlist data
-function updateTierlistData(civId, newTier, slug) {
+function updateTierlistData(civId, newTier, slug, beforeCivId = null) {
     const target = slug || currentSlug();
     const currentData = tierlistData[target];
+    if (!currentData) return;
 
     // Remove from all tiers
     Object.keys(currentData).forEach(tier => {
@@ -550,9 +630,12 @@ function updateTierlistData(civId, newTier, slug) {
         }
     });
 
-    // Add to new tier if specified
+    // Add to new tier at the requested position (append when no reference)
     if (newTier && currentData[newTier]) {
-        currentData[newTier].push(civId);
+        const arr = currentData[newTier];
+        const idx = beforeCivId ? arr.indexOf(beforeCivId) : -1;
+        if (idx > -1) arr.splice(idx, 0, civId);
+        else arr.push(civId);
     }
 
     // Auto-save
@@ -602,8 +685,8 @@ async function saveTierlist() {
 }
 
 // Reset tierlist
-function resetTierlist() {
-    if (!confirm('Are you sure you want to reset the current tierlist?')) return;
+async function resetTierlist() {
+    if (!(await confirmAction('Are you sure you want to reset the current tierlist? This clears all tiers of the current view.'))) return;
 
     const slug = currentSlug();
     tierlistData[slug] = {};
@@ -683,8 +766,327 @@ function handleTierlistFileSelect(event) {
     event.target.value = '';
 }
 
+// ============================================================================
+// 1VS1 TIERLIST (civ tiers per map-type subtype, like team game per size/role)
+// ============================================================================
+
+const ONE_VS_ONE_MAP_TYPES = [
+    { id: '', label: 'General (all maps)' },
+    { id: 'land-open', label: 'Land Open Maps' },
+    { id: 'land-narrow', label: 'Land Narrow Maps' },
+    { id: 'hybrid', label: 'Hybrid Maps' },
+    { id: 'water', label: 'Water Maps' }
+];
+
+// Playstyle types offered in the 1v1 filter (Custom covers user-defined types)
+const PLAYSTYLE_TYPES = [
+    'Rush', 'Dark Age Aggression', 'Boom', 'Fast Castle',
+    'Fast Imperial', 'Timing Attack', 'Cheese', 'Custom'
+];
+
+// Filesystem-safe slug part for a free-text type
+function slugifyType(type) {
+    return String(type).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+// Compose the 1v1 slug from the active filters:
+// '1v1' | '1v1-m-<mapType>' | '1v1-t-<type>' | '1v1-map-<mapId>' | combinations
+function oneVsOneSlug() {
+    const parts = ['1v1'];
+    if (oneVsOneMapId) parts.push('map-' + oneVsOneMapId);
+    else if (oneVsOneMapType) parts.push('m-' + oneVsOneMapType);
+    if (oneVsOneType) parts.push('t-' + slugifyType(oneVsOneType));
+    return parts.join('-');
+}
+
+// All maps selectable in the 1v1 map filter
+function getOv1Maps() {
+    if (window.quickMatchMaps && window.quickMatchMaps.length) return window.quickMatchMaps;
+    if (typeof getVisibleMaps === 'function') return getVisibleMaps();
+    return [];
+}
+
+// Populate all filter controls of the 1v1 view
+function populateOneVsOneControls() {
+    populateOv1MapTypeOptions();
+    populateOv1TypeOptions();
+    renderOv1MapOptions();
+}
+
+// Map Type dropdown of the 1v1 view (custom dropdown)
+function populateOv1MapTypeOptions() {
+    const container = document.getElementById('ov1-map-type-options');
+    if (!container) return;
+    container.innerHTML = ONE_VS_ONE_MAP_TYPES.map(t =>
+        `<div class="dropdown-option${t.id === oneVsOneMapType ? ' selected' : ''}" data-value="${t.id}" onclick="selectOv1MapType('${t.id}', '${t.label}')">${t.label}</div>`).join('');
+    const text = document.getElementById('ov1-map-type-text');
+    if (text) {
+        const cur = ONE_VS_ONE_MAP_TYPES.find(t => t.id === oneVsOneMapType);
+        text.textContent = cur ? cur.label : 'General (all maps)';
+    }
+    const hidden = document.getElementById('ov1-map-type');
+    if (hidden) hidden.value = oneVsOneMapType;
+}
+
+async function selectOv1MapType(value, label) {
+    const hidden = document.getElementById('ov1-map-type');
+    const text = document.getElementById('ov1-map-type-text');
+    if (hidden) hidden.value = value;
+    if (text) text.textContent = label;
+    if (typeof closeCustomDropdown === 'function') closeCustomDropdown('ov1-map-type');
+    if (typeof updateDropdownSelectionVisual === 'function') updateDropdownSelectionVisual('ov1-map-type', value);
+    oneVsOneMapType = value;
+    renderOv1MapOptions();
+    await ensureTierlistLoaded(currentSlug());
+    renderTierlistView(currentSlug());
+}
+
+// Playstyle Type dropdown: fixed types + custom types found in build orders
+function populateOv1TypeOptions() {
+    const container = document.getElementById('ov1-type-options');
+    if (!container) return;
+    const found = new Set(PLAYSTYLE_TYPES);
+    Object.values(window.buildOrderDatabase || {}).forEach(orders => {
+        Object.values(orders || {}).forEach(bo => (bo.types || []).forEach(t => found.add(t)));
+    });
+    const all = [...found];
+    const esc = s => String(s).replace(/'/g, "\\'");
+    container.innerHTML =
+        `<div class="dropdown-option${oneVsOneType === '' ? ' selected' : ''}" onclick="selectOv1Type('', 'All Types')">All Types</div>` +
+        all.map(t => `<div class="dropdown-option${oneVsOneType === t ? ' selected' : ''}" onclick="selectOv1Type('${esc(t)}', '${esc(t)}')">${t}</div>`).join('');
+}
+
+async function selectOv1Type(value, label) {
+    const hidden = document.getElementById('ov1-type');
+    const text = document.getElementById('ov1-type-text');
+    if (hidden) hidden.value = value;
+    if (text) text.textContent = label;
+    if (typeof closeCustomDropdown === 'function') closeCustomDropdown('ov1-type');
+    if (typeof updateDropdownSelectionVisual === 'function') updateDropdownSelectionVisual('ov1-type', value);
+    oneVsOneType = value;
+    await ensureTierlistLoaded(currentSlug());
+    renderTierlistView(currentSlug());
+}
+
+// Called when the map-type subtype changes (reads the hidden input)
+async function onOneVsOneSubtypeChange() {
+    const hidden = document.getElementById('ov1-map-type');
+    const value = hidden ? hidden.value : '';
+    const cur = ONE_VS_ONE_MAP_TYPES.find(t => t.id === value);
+    await selectOv1MapType(value, cur ? cur.label : 'General (all maps)');
+}
+
+// Map dropdown with search: only maps matching the search text (and map type) are listed
+function toggleOv1MapDropdown() {
+    const dropdown = document.getElementById('ov1-map-dropdown');
+    const options = document.getElementById('ov1-map-options');
+    const selected = dropdown && dropdown.querySelector('.dropdown-selected');
+    document.querySelectorAll('.dropdown-options.active').forEach(opt => {
+        if (opt !== options) {
+            opt.classList.remove('active');
+            opt.parentElement.querySelector('.dropdown-selected')?.classList.remove('active');
+        }
+    });
+    const willOpen = options && !options.classList.contains('active');
+    if (options) options.classList.toggle('active');
+    if (selected) selected.classList.toggle('active');
+    if (willOpen) renderOv1MapOptions();
+}
+
+// Maps for the 1v1 map filter: narrowed by map type, then by the search text.
+// Search matches names STARTING with the query first, then names containing it.
+function getOv1FilteredMaps() {
+    const searchEl = document.getElementById('ov1-map-search');
+    const query = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    let maps = getOv1Maps().filter(m => m && m.name);
+    if (oneVsOneMapType) maps = maps.filter(m => m.type === oneVsOneMapType);
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    if (query) {
+        // "starts with" matches first (each group sorted), then "contains" matches
+        const starts = maps.filter(m => m.name.toLowerCase().startsWith(query)).sort(byName);
+        const contains = maps.filter(m => !m.name.toLowerCase().startsWith(query) && m.name.toLowerCase().includes(query)).sort(byName);
+        return starts.concat(contains);
+    }
+    return maps.sort(byName);
+}
+
+function renderOv1MapOptions() {
+    const options = document.getElementById('ov1-map-options');
+    if (!options) return;
+    const searchEl = document.getElementById('ov1-map-search');
+    const query = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    const current = oneVsOneMapId;
+    const maps = getOv1FilteredMaps();
+
+    const esc = s => String(s).replace(/'/g, "\\'");
+    const typeLabelOf = m => (m.type || '').replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
+
+    let html =
+        `<div class="dropdown-option${current === '' ? ' selected' : ''}" onclick="selectOv1Map('', 'All Maps')">All Maps</div>`;
+
+    // Autocomplete suggestion: the best match is offered directly on top
+    if (query && maps.length > 0) {
+        const best = maps[0];
+        html += `<div class="dropdown-option autocomplete-suggestion" onclick="selectOv1Map('${best.id}', '${esc(best.name)}')">Autocomplete: ${best.name} (${typeLabelOf(best)}) &mdash; Enter</div>`;
+    }
+
+    html += maps.map(m =>
+        `<div class="dropdown-option${current === m.id ? ' selected' : ''}" onclick="selectOv1Map('${m.id}', '${esc(m.name)}')">${m.name} (${typeLabelOf(m)})</div>`
+    ).join('');
+
+    if (maps.length === 0) html += '<div class="dropdown-option disabled">No maps match the search</div>';
+    options.innerHTML = html;
+}
+
+// Open the map dropdown (used when typing in the search field)
+function openOv1MapDropdown() {
+    const options = document.getElementById('ov1-map-options');
+    const selected = document.querySelector('#ov1-map-dropdown .dropdown-selected');
+    if (options) options.classList.add('active');
+    if (selected) selected.classList.add('active');
+}
+
+// Typing in the map search: re-filter AND open the dropdown (autocomplete feel)
+function onOv1MapSearchInput() {
+    renderOv1MapOptions();
+    openOv1MapDropdown();
+}
+
+// Enter in the map search selects the best (first) match
+function onOv1MapSearchKeydown(event) {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const maps = getOv1FilteredMaps();
+    if (maps.length > 0) selectOv1Map(maps[0].id, maps[0].name);
+}
+
+async function selectOv1Map(mapId, label) {
+    const hidden = document.getElementById('ov1-map');
+    const text = document.getElementById('ov1-map-text');
+    if (hidden) hidden.value = mapId;
+    if (text) text.textContent = label;
+    const options = document.getElementById('ov1-map-options');
+    const selected = document.querySelector('#ov1-map-dropdown .dropdown-selected');
+    if (options) options.classList.remove('active');
+    if (selected) selected.classList.remove('active');
+    if (typeof updateDropdownSelectionVisual === 'function') updateDropdownSelectionVisual('ov1-map', mapId);
+    oneVsOneMapId = mapId;
+    await ensureTierlistLoaded(currentSlug());
+    renderTierlistView(currentSlug());
+}
+
+// ============================================================================
+// CIV TIERLIST PROFILE (tier of one civ across all tierlist types & subtypes)
+// ============================================================================
+
+// All slugs with a human-readable label, in display order
+function profileSlugEntries() {
+    const entries = [{ label: 'General Tierlist', slug: 'general' }];
+    entries.push({ label: '1vs1 Tierlist — General (all maps)', slug: '1v1' });
+    ONE_VS_ONE_MAP_TYPES.slice(1).forEach(t => entries.push({ label: `1vs1 Tierlist — ${t.label}`, slug: `1v1-m-${t.id}` }));
+    PLAYSTYLE_TYPES.forEach(t => entries.push({ label: `1vs1 Tierlist — Playstyle: ${t}`, slug: `1v1-t-${slugifyType(t)}` }));
+    TEAM_GAME_SIZES.forEach(size => {
+        TEAM_GAME_ROLES.forEach(role => {
+            entries.push({ label: `Team Game ${size} — ${role.label}`, slug: teamGameSlug(size, role.id) });
+        });
+    });
+    entries.push({ label: 'My Civilization Tierlist (Personal)', slug: 'personal' });
+    return entries;
+}
+
+function populateProfileCivSelect() {
+    const container = document.getElementById('profile-civ-select-options');
+    const hidden = document.getElementById('profile-civ-select');
+    if (!container || !hidden) return;
+    const current = hidden.value;
+    const esc = s => String(s).replace(/'/g, "\\'");
+    container.innerHTML = `<div class="dropdown-option${current === '' ? ' selected' : ''}" data-value="" onclick="selectProfileCiv('', 'Select civilization...')">Select civilization...</div>` +
+        civilizations.map(cv =>
+            `<div class="dropdown-option${cv.id === current ? ' selected' : ''}" data-value="${cv.id}" onclick="selectProfileCiv('${cv.id}', '${esc(cv.name)}')">${cv.name}</div>`).join('');
+    const text = document.getElementById('profile-civ-select-text');
+    if (text) {
+        const civ = civilizations.find(cv => cv.id === current);
+        text.textContent = civ ? civ.name : 'Select civilization...';
+    }
+}
+
+async function selectProfileCiv(value, label) {
+    const hidden = document.getElementById('profile-civ-select');
+    const text = document.getElementById('profile-civ-select-text');
+    if (hidden) hidden.value = value;
+    if (text) text.textContent = label;
+    if (typeof closeCustomDropdown === 'function') closeCustomDropdown('profile-civ-select');
+    if (typeof updateDropdownSelectionVisual === 'function') updateDropdownSelectionVisual('profile-civ-select', value);
+    await onProfileCivChange();
+}
+
+// Load every profile slug once (files are primary, localStorage fallback)
+async function loadProfileData() {
+    await Promise.all(profileSlugEntries().map(e => ensureTierlistLoaded(e.slug)));
+}
+
+// Tier letter of a civ in a slug, or null when unassigned
+function tierOfCiv(slug, civId) {
+    const data = tierlistData[slug] || {};
+    for (const tier of getTierOrder(slug)) {
+        if ((data[tier] || []).includes(civId)) return tier;
+    }
+    return null;
+}
+
+function renderCivTierlistProfile() {
+    const host = document.getElementById('civ-tierlist-profile-content');
+    if (!host) return;
+    const civId = document.getElementById('profile-civ-select')?.value || '';
+    if (!civId) {
+        host.innerHTML = '<p class="no-maps">Select a civilization to see its tier assignments.</p>';
+        return;
+    }
+    const civ = civilizations.find(cv => cv.id === civId);
+    const flagPath = typeof getCivFlag === 'function' ? getCivFlag(civId) : null;
+    const flagHtml = flagPath ? `<img src="${flagPath}" class="civ-profile-flag" alt="${civ ? civ.name : civId}">` : '';
+    const rows = profileSlugEntries().map(e => {
+        const tier = tierOfCiv(e.slug, civId);
+        let badge;
+        if (!tier) {
+            badge = '<span class="tier-badge tier-unassigned" title="unassigned">—</span>';
+        } else if (DEFAULT_TIERS.includes(tier)) {
+            badge = `<span class="tier-badge tier-${tier.toLowerCase()}">${tier}</span>`;
+        } else {
+            const style = getTierStyle(e.slug, tier);
+            badge = `<span class="tier-badge" style="background:${style.background};color:${style.color}">${tier}</span>`;
+        }
+        return `<div class="civ-profile-row"><span class="civ-profile-label">${e.label}</span>${badge}</div>`;
+    }).join('');
+    host.innerHTML = `
+        <div class="civ-profile-head">${flagHtml}<h3>${civ ? civ.name : civId}</h3></div>
+        <div class="civ-profile-rows">${rows}</div>`;
+}
+
+async function onProfileCivChange() {
+    await loadProfileData();
+    renderCivTierlistProfile();
+}
+
 // Export functions to global scope
 window.showTierlist = showTierlist;
+window.onOneVsOneSubtypeChange = onOneVsOneSubtypeChange;
+window.selectOv1Type = selectOv1Type;
+window.selectOv1Map = selectOv1Map;
+window.toggleOv1MapDropdown = toggleOv1MapDropdown;
+window.renderOv1MapOptions = renderOv1MapOptions;
+window.getOv1FilteredMaps = getOv1FilteredMaps;
+window.onOv1MapSearchInput = onOv1MapSearchInput;
+window.onOv1MapSearchKeydown = onOv1MapSearchKeydown;
+window.openOv1MapDropdown = openOv1MapDropdown;
+window.onProfileCivChange = onProfileCivChange;
+window.selectProfileCiv = selectProfileCiv;
+window.populateProfileCivSelect = populateProfileCivSelect;
+window.selectOv1MapType = selectOv1MapType;
+window.populateOv1MapTypeOptions = populateOv1MapTypeOptions;
+window.selectTeamGameSize = selectTeamGameSize;
+window.selectTeamGameRole = selectTeamGameRole;
+window.populateTeamGameControls = populateTeamGameControls;
 window.saveTierlist = saveTierlist;
 window.resetTierlist = resetTierlist;
 window.exportTierlist = exportTierlist;

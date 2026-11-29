@@ -51,6 +51,14 @@ Download the latest installer directly:
 
 Or browse all files on the [Releases](https://github.com/mexxez16/AoE4-Strategyzer/releases) page.
 
+> **Windows Smart App Control:** on the very first start, Windows Smart App
+> Control (block mode) may flag the app because the binaries are not
+> code-signed yet — choose "More info" → "Run anyway" once; afterwards the
+> app starts normally even with Smart App Control re-enabled. The long-term
+> fix is signing the installer/binaries with a code-signing certificate.
+> The app always starts as a normal window (default 1440×900); the last used
+> window size and position are restored on the next start.
+
 ### Arch Linux / CachyOS
 
 Download the [pacman package](https://github.com/mexxez16/AoE4-Strategyzer/releases/latest/download/aoe4-strategyzer-0.1.1-1-x86_64.pkg.tar.zst) and install it:

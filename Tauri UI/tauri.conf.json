@@ -11,8 +11,8 @@
     "windows": [
       {
         "title": "Age of Empires 4 Strategyzer",
-        "width": 1920,
-        "height": 1080,
+        "width": 1440,
+        "height": 900,
         "resizable": true,
         "fullscreen": false,
         "center": true,

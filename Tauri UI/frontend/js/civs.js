@@ -311,6 +311,8 @@
             if (body) body.style.display = 'none';
             const buildOrdersSlot = document.getElementById('civs-build-orders-slot');
             if (buildOrdersSlot) buildOrdersSlot.style.display = 'none';
+            const matchSetupSlot = document.getElementById('civs-match-setup-slot');
+            if (matchSetupSlot) matchSetupSlot.style.display = 'none';
             const header = headerFlag ? headerFlag.closest('.civs-header') : null;
             if (header) {
                 header.style.removeProperty('background-image');
@@ -324,6 +326,9 @@
 
         const buildOrdersSlot = document.getElementById('civs-build-orders-slot');
         if (buildOrdersSlot) buildOrdersSlot.style.display = '';
+        // Show the embedded 1vs1 Strategy Choice once a civ is selected
+        const matchSetupSlot = document.getElementById('civs-match-setup-slot');
+        if (matchSetupSlot) matchSetupSlot.style.display = '';
 
         const flagPath = getCivFlag(civId);
         const flagHtml = flagPath
@@ -946,14 +951,17 @@
         const setup = document.querySelector('.quick-match-setup');
         const slot = document.getElementById('civs-match-setup-slot');
         if (!setup || !slot) return;
-        if (setup.parentNode === slot) return;
-        if (!matchSetupHome) {
-            matchSetupHome = {
-                parent: setup.parentNode,
-                next: setup.nextSibling
-            };
+        if (setup.parentNode !== slot) {
+            if (!matchSetupHome) {
+                matchSetupHome = {
+                    parent: setup.parentNode,
+                    next: setup.nextSibling
+                };
+            }
+            slot.appendChild(setup);
         }
-        slot.appendChild(setup);
+        // The embedded 1vs1 Strategy Choice is only useful with a selected civ
+        slot.style.display = currentCivId ? '' : 'none';
     }
 
     function moveMatchSetupBackToHome() {
@@ -969,7 +977,7 @@
     }
 
     // When the civ changes in the Civs tab header, also pre-select it
-    // in the shared Match Setup (my-civ dropdown).
+    // in the shared 1vs1 Strategy Choice (my-civ dropdown).
     function syncMyCivDropdown(civId, civName) {
         if (!civId) return;
         if (typeof selectCustomDropdownOption !== 'function') return;

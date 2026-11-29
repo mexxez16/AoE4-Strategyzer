@@ -1144,12 +1144,13 @@ async function saveBuildOrderEdit(civId, originalName) {
                     // Fallback for non-Tauri mode using File System Access API
                     const buildOrderDataDir = await getOrCreateSubdirectory(window.directoryHandle, 'build-order-data');
                     const civDir = await getOrCreateSubdirectory(buildOrderDataDir, civId);
+                    const civDirPath = `build-order-data/${civId}`;
 
                     // If name changed, delete old file
                     if (newTitle !== originalName) {
                         const oldFileName = `${originalName.replace(/[^a-z0-9\s-]/gi, '').replace(/\s+/g, '-').toLowerCase()}.json`;
                         try {
-                            await civDir.removeEntry(oldFileName);
+                            await removeBuildOrderFile(civDir, civDirPath, oldFileName);
                             console.log(`Deleted old build order file: ${oldFileName}`);
                         } catch (error) {
                             console.warn(`Could not delete old file ${oldFileName}:`, error);
@@ -1238,6 +1239,18 @@ async function saveBuildOrderEdit(civId, originalName) {
     }
 }
 
+// Delete a build order file: via directory handle removeEntry when available
+// (browser File System Access API), otherwise via the Tauri deleteFileSystemFile
+async function removeBuildOrderFile(civDir, dirPath, fileName) {
+    if (civDir && typeof civDir.removeEntry === 'function') {
+        await civDir.removeEntry(fileName);
+    } else if (typeof deleteFileSystemFile === 'function') {
+        await deleteFileSystemFile(dirPath, fileName);
+    } else {
+        throw new Error('File deletion is not supported in this mode');
+    }
+}
+
 // Delete build order
 async function deleteBuildOrder(civId, buildOrderName) {
     // Check if file access is available, request if not
@@ -1246,7 +1259,7 @@ async function deleteBuildOrder(civId, buildOrderName) {
         return;
     }
 
-    if (!confirm(`Are you sure you want to delete "${buildOrderName}"?`)) {
+    if (!(await confirmAction(`Are you sure you want to delete "${buildOrderName}"?`))) {
         return;
     }
 
@@ -1279,7 +1292,7 @@ async function deleteBuildOrder(civId, buildOrderName) {
             console.log(`Attempting to delete file: ${fileName} for build order: ${buildOrderName}`);
 
             // Delete the JSON file - if this fails, abort the entire operation
-            await civDir.removeEntry(fileName);
+            await removeBuildOrderFile(civDir, `build-order-data/${civId}`, fileName);
             console.log(`Successfully deleted build order file: ${fileName}`);
         }
 
@@ -2085,7 +2098,7 @@ function insertStepAfterLibraryEdit(buttonElement, stepIndex) {
 }
 
 // Remove step from library edit
-function removeStepFromLibraryEdit(buttonElement, stepIndex) {
+async function removeStepFromLibraryEdit(buttonElement, stepIndex) {
     const buildOrderCard = buttonElement.closest('.build-order-card');
 
     // First try to get values from data attributes (most reliable)
@@ -2123,7 +2136,7 @@ function removeStepFromLibraryEdit(buttonElement, stepIndex) {
         return;
     }
 
-    if (confirm('Remove this step?')) {
+    if (await confirmAction('Remove this step?')) {
         buildOrder.steps.splice(stepIndex, 1);
 
         // Renumber remaining steps

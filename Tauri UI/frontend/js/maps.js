@@ -3,6 +3,57 @@ let mapsData = [];
 let currentEditingMap = null;
 let defaultMapsCache = null;
 
+// Hidden meta entry inside maps-data.json that stores custom pool definitions
+const CUSTOM_POOLS_META_ID = 'custom-pools-meta';
+
+// A pool is 'ranked', 'team-ranked' or 'custom:<poolId>'
+function isValidPool(pool) {
+    return pool === 'ranked' || pool === 'team-ranked' || (typeof pool === 'string' && pool.startsWith('custom:'));
+}
+
+function customPoolId(pool) {
+    return pool.startsWith('custom:') ? pool.slice('custom:'.length) : null;
+}
+
+function mapInPool(m, pool) {
+    if (pool === 'ranked') return !!m.isRanked;
+    if (pool === 'team-ranked') return !!m.isTeamRanked;
+    const id = customPoolId(pool);
+    return id ? (m.customPools || []).includes(id) : false;
+}
+
+function setMapPoolMembership(m, pool, on) {
+    if (pool === 'ranked') m.isRanked = on;
+    else if (pool === 'team-ranked') m.isTeamRanked = on;
+    else {
+        const id = customPoolId(pool);
+        if (!id) return;
+        const arr = m.customPools || (m.customPools = []);
+        const i = arr.indexOf(id);
+        if (on && i === -1) arr.push(id);
+        if (!on && i !== -1) arr.splice(i, 1);
+    }
+}
+
+// Custom pool definitions from the hidden meta entry (fallback: derived from maps)
+function getCustomPoolDefs() {
+    const meta = mapsData.find(m => m && m.id === CUSTOM_POOLS_META_ID && Array.isArray(m.customPoolDefs));
+    if (meta) return meta.customPoolDefs;
+    const seen = new Map();
+    mapsData.forEach(m => (m.customPools || []).forEach(id => { if (!seen.has(id)) seen.set(id, { id, name: id }); }));
+    return [...seen.values()];
+}
+
+async function saveCustomPoolDefs(defs) {
+    let meta = mapsData.find(m => m && m.id === CUSTOM_POOLS_META_ID);
+    if (!meta) {
+        meta = { id: CUSTOM_POOLS_META_ID, hidden: true, customPoolDefs: [] };
+        mapsData.push(meta);
+    }
+    meta.customPoolDefs = defs;
+    await saveMapsData();
+}
+
 // Normalize a map name for merge conflict detection
 function normalizeMapName(name) {
     return (name || '').trim().toLowerCase();
@@ -49,8 +100,29 @@ function mergeMapData(defaults, userMaps) {
         }
     });
 
-    // Visible user maps come first, then missing defaults
-    const merged = users.filter(m => m && m.name && !m.hidden);
+    // Visible user maps come first, then missing defaults.
+    // Hidden user entries are kept as well: tombstones (deleted default maps)
+    // must survive the merge, otherwise they would be lost on the next save
+    // and the default map would reappear. The custom-pool meta entry is kept
+    // so custom pools survive the merge.
+    const merged = users.filter(m => m && (m.name || m.id === CUSTOM_POOLS_META_ID));
+    const poolDefs = new Map();
+    users.forEach(m => {
+        if (m && m.id === CUSTOM_POOLS_META_ID && Array.isArray(m.customPoolDefs)) {
+            m.customPoolDefs.forEach(d => { if (d && d.id) poolDefs.set(d.id, d); });
+        }
+    });
+    merged.forEach(m => (m.customPools || []).forEach(id => {
+        if (!poolDefs.has(id)) poolDefs.set(id, { id, name: id });
+    }));
+    if (poolDefs.size > 0) {
+        const existingMeta = merged.find(m => m.id === CUSTOM_POOLS_META_ID);
+        if (existingMeta) {
+            existingMeta.customPoolDefs = [...poolDefs.values()];
+        } else {
+            merged.push({ id: CUSTOM_POOLS_META_ID, hidden: true, customPoolDefs: [...poolDefs.values()] });
+        }
+    }
     defs.forEach(d => {
         const n = normalizeMapName(d.name);
         if (visibleNames.has(n) || hiddenNames.has(n) || (d.id && userIds.has(d.id))) return;
@@ -92,6 +164,7 @@ async function initializeMaps() {
         
         // Generate civilization tier list dropdowns
         populateCivTierlistDropdowns();
+        populateMapCustomPoolCheckboxes();
         console.log('Civilization tier list dropdowns populated');
         
         // Display maps
@@ -253,6 +326,7 @@ async function saveMap() {
     const mapType = document.querySelector('input[name="map-type-radio"]:checked')?.value;
     const isRanked = document.getElementById('map-ranked-pool').checked;
     const isTeamRanked = document.getElementById('map-team-ranked-pool').checked;
+    const customPools = [...document.querySelectorAll('#map-custom-pools input.custom-pool-cb:checked')].map(cb => cb.value);
     const userNotes = document.getElementById('map-user-notes').value.trim();
     const sheepPattern = document.getElementById('map-sheep-pattern').value.trim();
     
@@ -290,6 +364,7 @@ async function saveMap() {
         type: mapType,
         isRanked: isRanked,
         isTeamRanked: isTeamRanked,
+        customPools: customPools,
         userNotes: userNotes,
         sheepPattern: sheepPattern,
         rankedTierlist: rankedTierlist,
@@ -335,6 +410,7 @@ function clearMapForm() {
     document.querySelectorAll('input[name="map-type-radio"]').forEach(radio => radio.checked = false);
     document.getElementById('map-ranked-pool').checked = false;
     document.getElementById('map-team-ranked-pool').checked = false;
+    document.querySelectorAll('#map-custom-pools input.custom-pool-cb').forEach(cb => { cb.checked = false; });
     document.getElementById('map-user-notes').value = '';
     document.getElementById('map-sheep-pattern').value = '';
     document.querySelectorAll('.tier-select').forEach(select => select.value = '');
@@ -343,22 +419,21 @@ function clearMapForm() {
 
 // Map pool membership management -------------------------------
 
-// Remove a map from a pool (unsets the flag; the map itself stays)
+// Remove a map from a pool (the map itself stays in All Maps)
 async function toggleMapPoolMembership(mapId, pool) {
     const map = mapsData.find(m => m.id === mapId);
-    if (!map) return;
-    if (pool === 'ranked') map.isRanked = false;
-    else if (pool === 'team-ranked') map.isTeamRanked = false;
-    else return;
+    if (!map || !isValidPool(pool)) return;
+    setMapPoolMembership(map, pool, false);
     await saveMapsData();
     window.quickMatchMaps = getVisibleMaps();
     displayMapPools();
     displayAllMaps();
+    if (typeof populateMapDropdown === 'function') populateMapDropdown();
 }
 
 // Add / remove panel of a pool ("+ Add Map" above the pool list)
 function toggleAddMapPanel(pool) {
-    if (pool !== 'ranked' && pool !== 'team-ranked') return;
+    if (!isValidPool(pool)) return;
     const panel = document.getElementById(`add-map-panel-${pool}`);
     if (!panel) return;
     const showing = panel.style.display !== 'none';
@@ -376,12 +451,12 @@ function toggleAddMapPanel(pool) {
 // Render the candidate list for a pool's "+ Add Map" search: visible maps
 // NOT in the pool yet, matching the current search text
 function renderAddMapPoolList(pool) {
-    if (pool !== 'ranked' && pool !== 'team-ranked') return;
+    if (!isValidPool(pool)) return;
     const list = document.getElementById(`add-map-list-${pool}`);
     if (!list) return;
     const searchEl = document.getElementById(`add-map-search-${pool}`);
     const query = (searchEl ? searchEl.value : '').trim().toLowerCase();
-    const inPool = m => pool === 'ranked' ? m.isRanked : m.isTeamRanked;
+    const inPool = m => mapInPool(m, pool);
     const candidates = getVisibleMaps()
         .filter(m => !inPool(m))
         .filter(m => !query || m.name.toLowerCase().includes(query))
@@ -401,14 +476,14 @@ function renderAddMapPoolList(pool) {
 // Add a map to a pool from the "+ Add Map" search results
 async function addMapToPool(mapId, pool) {
     const map = mapsData.find(m => m.id === mapId);
-    if (!map || (pool !== 'ranked' && pool !== 'team-ranked')) return;
-    if (pool === 'ranked') map.isRanked = true;
-    else map.isTeamRanked = true;
+    if (!map || !isValidPool(pool)) return;
+    setMapPoolMembership(map, pool, true);
     toggleAddMapPanel(pool);
     await saveMapsData();
     window.quickMatchMaps = getVisibleMaps();
     displayMapPools();
     displayAllMaps();
+    if (typeof populateMapDropdown === 'function') populateMapDropdown();
 }
 
 // End map pool membership management ---------------------------
@@ -439,8 +514,107 @@ function displayMapPools() {
         ? teamRankedMaps.map(m => createMapPoolItem(m, 'team-ranked')).join('')
         : '<p class="no-maps">No maps in team ranked pool</p>';
 
+    // Custom pools + Map Pool dropdown of the 1vs1 Strategy Choice stay in sync
+    displayCustomPools();
+    if (typeof populateMatchPoolOptions === 'function') populateMatchPoolOptions();
+
     // Note: No setTimeout needed - buttons use onclick attributes which work immediately
     // Functions are already exposed on window object before this code runs
+}
+
+// ---------------------------------------------------------------------------
+// Custom map pools (e.g. for events / tournaments)
+// ---------------------------------------------------------------------------
+
+// Create a new custom pool (prompts for a name)
+async function createCustomPool() {
+    const name = window.prompt('Name of the new map pool (e.g. "WC 2026 Maps"):');
+    if (name === null) return;
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const id = 'pool-' + trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '-' + Math.random().toString(36).slice(2, 6);
+    const defs = getCustomPoolDefs();
+    if (defs.some(d => d.name.toLowerCase() === trimmed.toLowerCase())) {
+        showNotification('A pool with this name already exists', 'warning');
+        return;
+    }
+    defs.push({ id, name: trimmed });
+    await saveCustomPoolDefs(defs);
+    displayCustomPools();
+    if (typeof populateMatchPoolOptions === 'function') populateMatchPoolOptions();
+    populateMapCustomPoolCheckboxes();
+    showNotification(`Pool "${trimmed}" created`, 'success');
+}
+
+// Delete a custom pool (maps keep their data, only the pool membership is removed)
+async function deleteCustomPool(poolId) {
+    const defs = getCustomPoolDefs();
+    const def = defs.find(d => d.id === poolId);
+    if (!def) return;
+    if (!(await confirmAction(`Delete pool "${def.name}"? Maps in it stay in All Maps; only the pool is removed.`))) return;
+    mapsData.forEach(m => {
+        if (m.customPools) m.customPools = m.customPools.filter(id => id !== poolId);
+    });
+    await saveCustomPoolDefs(defs.filter(d => d.id !== poolId));
+    await saveMapsData();
+    window.quickMatchMaps = getVisibleMaps();
+    displayMapPools();
+    displayAllMaps();
+    if (typeof populateMapDropdown === 'function') populateMapDropdown();
+    populateMapCustomPoolCheckboxes();
+    showNotification(`Pool "${def.name}" deleted`, 'success');
+}
+
+// Render all custom pools into #custom-pools-list
+function displayCustomPools() {
+    const host = document.getElementById('custom-pools-list');
+    if (!host) return;
+    const defs = getCustomPoolDefs();
+    if (defs.length === 0) {
+        host.innerHTML = '<p class="no-maps">No custom pools yet — create one with "+ New Pool" (e.g. for a tournament map list).</p>';
+        return;
+    }
+    host.innerHTML = defs.map(def => {
+        const pool = 'custom:' + def.id;
+        const poolMaps = getVisibleMaps().filter(m => (m.customPools || []).includes(def.id))
+            .sort((a, b) => a.name.localeCompare(b.name));
+        return `
+        <div class="map-pool custom-pool" data-pool-id="${def.id}">
+            <div class="map-pool-head-row">
+                <h3>${def.name} <span class="pool-badge custom">custom</span></h3>
+                <div class="map-pool-head-actions">
+                    <button class="btn-secondary btn-small map-pool-add-btn" onclick="window.toggleAddMapPanel('${pool}')">+ Add Map</button>
+                    <button class="btn-danger btn-small" onclick="window.deleteCustomPool('${def.id}')" title="Delete this custom pool — maps stay in All Maps">Delete Pool</button>
+                </div>
+            </div>
+            <div id="add-map-panel-${pool}" class="add-map-panel" style="display: none;">
+                <input type="text" id="add-map-search-${pool}" class="form-input" placeholder="Search map by name..." oninput="window.renderAddMapPoolList('${pool}')">
+                <div id="add-map-list-${pool}" class="add-map-list"></div>
+            </div>
+            <div id="pool-list-${pool}" class="map-pool-list">
+                ${poolMaps.length > 0
+                    ? poolMaps.map(m => createMapPoolItem(m, pool)).join('')
+                    : '<p class="no-maps">No maps in this pool yet</p>'}
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// (Re)populate the custom pool checkboxes of the Add/Edit Map form
+function populateMapCustomPoolCheckboxes(map = null) {
+    const container = document.getElementById('map-custom-pools');
+    if (!container) return;
+    container.innerHTML = customPoolCheckboxesHtml(map || {});
+}
+
+// Checkbox list of all custom pools for a map (used in inline edit forms)
+function customPoolCheckboxesHtml(map) {
+    const defs = getCustomPoolDefs();
+    if (!defs.length) return '';
+    const current = map.customPools || [];
+    return defs.map(d =>
+        `<label class="checkbox-label"><input type="checkbox" class="custom-pool-cb" value="${d.id}" ${current.includes(d.id) ? 'checked' : ''}> ${d.name}</label>`
+    ).join('');
 }
 
 // Create map pool item HTML
@@ -465,9 +639,9 @@ function createMapPoolItem(map, sectionPrefix = 'pool') {
                     <span class="map-type-badge ${typeClass}">${typeLabel}</span>
                 </div>
                 <div class="map-pool-actions">
-                    <button class="btn-secondary btn-small" onclick="event.stopPropagation(); window.toggleInlineEditMap('${map.id}', '${sectionPrefix}')">Edit</button>
-                    <button class="btn-danger btn-small pool-remove-btn" onclick="event.stopPropagation(); window.toggleMapPoolMembership('${map.id}', '${sectionPrefix}')">Remove</button>
-                    <button class="btn-danger btn-small" onclick="event.stopPropagation(); window.deleteMap('${map.id}')">Delete</button>
+                    <button class="btn-secondary btn-small" onclick="event.stopPropagation(); window.toggleInlineEditMap('${map.id}', '${sectionPrefix}')" title="Edit this map (name, type, pools, notes, tierlists)">Edit</button>
+                    <button class="btn-danger btn-small pool-remove-btn" onclick="event.stopPropagation(); window.toggleMapPoolMembership('${map.id}', '${sectionPrefix}')" title="Remove from this pool only — the map stays in the All Maps list">Remove</button>
+                    <button class="btn-danger btn-small" onclick="event.stopPropagation(); window.deleteMap('${map.id}')" title="Delete the map entirely — from all pools and the All Maps list">Delete</button>
                     <button class="map-dropdown-toggle" id="toggle-${dropdownId}">▼</button>
                 </div>
             </div>
@@ -534,6 +708,7 @@ function createMapPoolItem(map, sectionPrefix = 'pool') {
                                 <label class="checkbox-label">
                                     <input type="checkbox" id="${sectionPrefix}-edit-team-ranked-${map.id}" ${map.isTeamRanked ? 'checked' : ''}> Team Ranked Map Pool
                                 </label>
+                                <div class="map-custom-pools" id="${sectionPrefix}-edit-custompools-${map.id}">${customPoolCheckboxesHtml(map)}</div>
                             </div>
                         </div>
                         
@@ -766,6 +941,7 @@ function displayAllMaps() {
                                     <label class="checkbox-label">
                                         <input type="checkbox" id="all-edit-team-ranked-${map.id}" ${map.isTeamRanked ? 'checked' : ''}> Team Ranked Map Pool
                                     </label>
+                                    <div class="map-custom-pools" id="all-edit-custompools-${map.id}">${customPoolCheckboxesHtml(map)}</div>
                                 </div>
                             </div>
                             
@@ -888,6 +1064,7 @@ async function saveInlineMapEdit(mapId, sectionPrefix = 'edit') {
     const mapType = document.querySelector(`input[name="${sectionPrefix}-edit-type-${mapId}"]:checked`)?.value;
     const isRanked = document.getElementById(`${sectionPrefix}-edit-ranked-${mapId}`).checked;
     const isTeamRanked = document.getElementById(`${sectionPrefix}-edit-team-ranked-${mapId}`).checked;
+    const customPools = [...document.querySelectorAll(`#${sectionPrefix}-edit-${mapId} .map-custom-pools input.custom-pool-cb:checked`)].map(cb => cb.value);
     const userNotes = document.getElementById(`${sectionPrefix}-edit-user-notes-${mapId}`).value.trim();
     const sheepPattern = document.getElementById(`${sectionPrefix}-edit-sheep-pattern-${mapId}`).value.trim();
     
@@ -933,6 +1110,7 @@ async function saveInlineMapEdit(mapId, sectionPrefix = 'edit') {
         type: mapType,
         isRanked: isRanked,
         isTeamRanked: isTeamRanked,
+        customPools: customPools,
         userNotes: userNotes,
         sheepPattern: sheepPattern,
         rankedTierlist: rankedTierlist,
@@ -980,6 +1158,7 @@ function editMap(mapId) {
     document.querySelector(`input[name="map-type-radio"][value="${map.type}"]`).checked = true;
     document.getElementById('map-ranked-pool').checked = map.isRanked;
     document.getElementById('map-team-ranked-pool').checked = map.isTeamRanked;
+    populateMapCustomPoolCheckboxes(map);
     document.getElementById('map-user-notes').value = map.userNotes || '';
     document.getElementById('map-sheep-pattern').value = map.sheepPattern || '';
     
@@ -1006,7 +1185,7 @@ async function deleteMap(mapId) {
         return;
     }
 
-    if (!confirm('Are you sure you want to delete this map?')) return;
+    if (!(await confirmAction('Are you sure you want to delete this map? It is removed from all pools. Default maps are only hidden; custom maps are deleted.'))) return;
 
     const removedMap = mapsData.find(m => m.id === mapId);
     const removedIsDefault = removedMap && defaultMapsCache && defaultMapsCache.some(d => d.id === mapId);
@@ -1115,6 +1294,12 @@ window.toggleMapPoolMembership = toggleMapPoolMembership;
 window.toggleAddMapPanel = toggleAddMapPanel;
 window.renderAddMapPoolList = renderAddMapPoolList;
 window.addMapToPool = addMapToPool;
+window.getCustomPoolDefs = getCustomPoolDefs;
+window.createCustomPool = createCustomPool;
+window.deleteCustomPool = deleteCustomPool;
+window.displayCustomPools = displayCustomPools;
+window.populateMapCustomPoolCheckboxes = populateMapCustomPoolCheckboxes;
+window.isValidPool = isValidPool;
 // Test hook: replace the in-memory maps data (jsdom test harness sets data
 // here because top-level `let` bindings are script-scoped in the harness)
 window.__setMapsData = function (arr) {

@@ -528,10 +528,25 @@ body.theme-bayeux-blue .welcome-message h2#welcome-message-id {
     margin-bottom: 2rem;
 }
 
-/* Quick Match Setup: three columns so the dropdowns form the rows
-   My/Opponent/Map and Map Type/Map Pool */
+/* Quick Match Setup: two rows — the two civ dropdowns on top (half width
+   each), then Map Pool / Map Type / Map together in one row */
 .quick-match-setup .setup-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.quick-match-setup .setup-item {
+    grid-column: span 2;
+}
+
+.quick-match-setup .setup-item-half {
+    grid-column: span 3;
+}
+
+.quick-match-setup-desc {
+    margin: -0.75rem 0 1.25rem;
+    font-size: 0.9rem;
+    color: #555;
+    max-width: 90ch;
 }
 
 .setup-item {
@@ -1831,6 +1846,15 @@ body.theme-bayeux-blue tr.age-up-row td { color: #3a2d12; }
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
+    /* uniform width for all filter controls in the tierlist views,
+       so Playstyle Type / Map Type / Map (and Game Size / Role) align */
+    flex: 1 1 230px;
+    min-width: 230px;
+    max-width: 320px;
+}
+
+.team-control .custom-dropdown {
+    width: 100%;
 }
 
 .team-control label {
@@ -1847,7 +1871,61 @@ body.theme-bayeux-blue tr.age-up-row td { color: #3a2d12; }
     font-size: 0.95rem;
     background: white;
     cursor: pointer;
-    min-width: 160px;
+    width: 100%;
+    min-width: 0;
+}
+
+/* 1v1 map filter: search input above the map dropdown spans the full control width */
+.ov1-map-control {
+    max-width: 320px;
+}
+
+/* 1v1 playstyle type dropdown: wide enough that even "Dark Age Aggression"
+   fits on one line, in the closed and in the open state */
+#ov1-type-dropdown {
+    min-width: 230px;
+}
+
+#ov1-type-dropdown .dropdown-selected {
+    white-space: nowrap;
+}
+
+#ov1-type-options {
+    min-width: 100%;
+    width: max-content;
+    max-width: 360px;
+}
+
+#ov1-type-options .dropdown-option,
+#ov1-map-options .dropdown-option {
+    white-space: nowrap;
+}
+
+#ov1-map-dropdown {
+    width: 100%;
+}
+
+#ov1-map-options {
+    min-width: 100%;
+    width: max-content;
+    max-width: 380px;
+}
+
+/* Autocomplete suggestion row on top of the 1v1 map dropdown */
+.dropdown-option.autocomplete-suggestion {
+    font-style: italic;
+    border-bottom: 1px dashed rgba(243, 190, 110, 0.35);
+}
+
+.ov1-map-control .form-input {
+    padding: 0.4rem 0.8rem;
+    border: 2px solid #6a94bb;
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    background: white;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .unassigned-civs {
@@ -2584,6 +2662,7 @@ body.theme-bayeux-blue .dropdown-option.maps-type-checked {
 .dropdown-option.selected {
     background-color: #e3f2fd;
     color: #1976d2;
+    font-weight: 600;
 }
 
 .dropdown-flag {
@@ -2678,10 +2757,13 @@ body.theme-bayeux-blue .dropdown-option.maps-type-checked {
     z-index: 10;
 }
 
+/* Actions column: fixed width, centered — so the header "Actions" and the
+   row buttons (td.row-actions) line up exactly */
 .build-order-table th:last-child,
 .build-order-table td:last-child {
-    text-align: left;
-    min-width: 75px;
+    text-align: center;
+    width: 140px;
+    min-width: 140px;
 }
 
 .resource-icon {
@@ -2794,16 +2876,24 @@ body.theme-bayeux-blue .dropdown-option.maps-type-checked {
 }
 
 
-/* Row action buttons */
+/* Row action buttons. The actions cell is a <td class="row-actions"> — it must
+   stay display: table-cell so its border-bottom lines up with the border of
+   the other th/td cells in the row; the buttons are laid out inline instead. */
 .row-actions {
-    display: flex;
-    gap: 0.25rem;
-    justify-content: center;
-    align-items: center;
-    vertical-align: middle;
+    white-space: nowrap;
+    text-align: center;
 }
 
 td.row-actions {
+    display: table-cell;
+    vertical-align: middle;
+    text-align: center;
+    white-space: nowrap;
+}
+
+td.row-actions .row-btn {
+    display: inline-block;
+    margin: 0 0.125rem;
     vertical-align: middle;
 }
 
@@ -3663,6 +3753,15 @@ footer::before {
     font-size: 0.8rem;
 }
 
+.footer-license {
+    margin-top: 0.25rem !important;
+}
+
+.footer-license a {
+    color: inherit;
+    text-decoration: underline;
+}
+
 /* Responsive Footer */
 @media (max-width: 768px) {
     .footer-container {
@@ -3728,6 +3827,18 @@ footer::before {
 #civs .civs-header-left h2 {
     margin: 0;
     font-size: 1.5rem;
+}
+
+#civs .civs-header-titles {
+    min-width: 0;
+}
+
+#civs .civs-header-desc {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.8);
+    max-width: 70ch;
 }
 
 #civs .civs-header-right {
@@ -4538,6 +4649,17 @@ body.theme-parchment .dropdown-options {
 
 body.theme-parchment .dropdown-option { color: #4a3b26; }
 body.theme-parchment .dropdown-option:hover { background: #f3e8cd; }
+body.theme-parchment .dropdown-option.selected {
+    background: #ecd9a8;
+    color: #5a4a2e;
+    font-weight: 600;
+}
+
+body.theme-classic-white .dropdown-option.selected {
+    background: rgba(52, 152, 219, 0.15);
+    color: #1a1a1a;
+    font-weight: 600;
+}
 
 body.theme-parchment .btn-secondary {
     background: #f3e8cd;
@@ -4679,6 +4801,13 @@ body.theme-bayeux-blue .dropdown-options {
 
 body.theme-bayeux-blue .dropdown-option { color: #f0ece4; }
 body.theme-bayeux-blue .dropdown-option:hover { background: rgba(243, 190, 110, 0.12); color: #f3be6e; }
+/* selected option: theme text color would be near-white on the light base
+   background — keep it readable with a gold tint + light gold text */
+body.theme-bayeux-blue .dropdown-option.selected {
+    background: rgba(243, 190, 110, 0.28);
+    color: #ffd98f;
+    font-weight: 600;
+}
 
 /* Native <option> elements (nested selects like tier pickers, sort dropdowns):
    without these the dropdown panel stays on the browser's default grey */
@@ -5635,6 +5764,10 @@ body.theme-parchment #civs .civs-header-right label {
     text-shadow: none;
 }
 
+body.theme-parchment #civs .civs-header-desc {
+    color: #6b5a33;
+}
+
 body.theme-parchment .civs-section-btn {
     background-color: #f3e8cd;
     background-image: none;
@@ -5708,12 +5841,53 @@ body.theme-classic-white .civs-section h4 {
 }
 
 body.theme-classic-white #civs .civs-header-left h2 {
+    color: #2c3e50;
     text-shadow: none;
+}
+
+body.theme-classic-white #civs .civs-header-desc {
+    color: #495057;
 }
 
 body.theme-classic-white #civs .civs-header-right label {
     color: #333;
     text-shadow: none;
+}
+
+/* Classic White: the header dropdown must be readable on the white header */
+body.theme-classic-white #civs .civs-header-right .dropdown-selected {
+    background-color: #ffffff;
+    border: 1px solid #ced4da;
+    color: #212529;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+body.theme-classic-white #civs .civs-header-right .dropdown-selected:hover,
+body.theme-classic-white #civs .civs-header-right .dropdown-selected.active {
+    border-color: #55799f;
+}
+
+body.theme-classic-white #civs .civs-header-right .dropdown-arrow {
+    color: #495057;
+}
+
+body.theme-classic-white #civs .civs-header-right .dropdown-options {
+    background-color: #ffffff;
+    border: 1px solid #ced4da;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+body.theme-classic-white #civs .civs-header-right .dropdown-option {
+    color: #212529;
+}
+
+body.theme-classic-white #civs .civs-header-right .dropdown-option:hover {
+    background-color: #eef1f4;
+}
+
+body.theme-classic-white #civs .civs-header-right .dropdown-option.selected {
+    background-color: rgba(52, 152, 219, 0.15);
+    color: #212529;
 }
 
 body.theme-classic-white .civs-section-btn {
@@ -6188,6 +6362,12 @@ body.theme-classic-white #civs-match-setup-slot .dropdown-selected.active {
     border-color: #55799f;
 }
 
+/* Classic White: gold arrows from the dark base style are unreadable on white */
+body.theme-classic-white #civs-match-setup-slot .dropdown-arrow,
+body.theme-classic-white #civs-build-orders-slot .dropdown-arrow {
+    color: #495057;
+}
+
 body.theme-classic-white #civs-match-setup-slot .dropdown-options {
     background-color: #ffffff;
     border: 1px solid #ced4da;
@@ -6206,3 +6386,241 @@ body.theme-classic-white #civs-match-setup-slot .dropdown-option.selected {
     background-color: rgba(52, 152, 219, 0.15);
     color: #212529;
 }
+
+/* ============================================================================
+   GENERIC HOVER INFO TOOLTIP (.info-tip with data-tooltip)
+   Used for explanations of buttons/labels (sync, pool remove/delete, ...)
+   ============================================================================ */
+
+.info-tip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.1em;
+    height: 1.1em;
+    border-radius: 50%;
+    border: 1px solid rgba(243, 190, 110, 0.6);
+    color: #f3be6e;
+    font-size: 0.75em;
+    font-style: normal;
+    font-weight: 600;
+    cursor: help;
+    position: relative;
+    vertical-align: middle;
+    flex: none;
+}
+
+.info-tip[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 0.45rem);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    z-index: 1000;
+    background: #0d2540;
+    background-image:
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px);
+    color: #f0ece4;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgba(243, 190, 110, 0.4);
+    border-radius: 4px;
+    font-size: 0.82rem;
+    font-weight: 400;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    white-space: normal;
+    width: max-content;
+    max-width: 320px;
+    text-align: left;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.info-tip[data-tooltip]:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    transition-delay: 0.15s;
+}
+
+body.theme-parchment .info-tip {
+    border-color: #c8b083;
+    color: #6b5230;
+}
+
+body.theme-parchment .info-tip[data-tooltip]::after {
+    background: #fffdf8;
+    color: #4a3b26;
+    border: 1px solid #d9c9a0;
+    box-shadow: 0 4px 12px rgba(60, 40, 10, 0.25);
+}
+
+body.theme-classic-white .info-tip {
+    border-color: #adb5bd;
+    color: #495057;
+}
+
+body.theme-classic-white .info-tip[data-tooltip]::after {
+    background: #ffffff;
+    color: #333;
+    border: 1px solid #ced4da;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* ============================================================================
+   MAPS TAB: pool legend + custom pools
+   ============================================================================ */
+
+.pool-legend {
+    font-size: 0.85rem;
+    color: #555;
+    margin: 0 0 1rem;
+}
+
+body.theme-parchment .pool-legend { color: #6b5a33; }
+body.theme-classic-white .pool-legend { color: #495057; }
+body.theme-bayeux-blue .pool-legend { color: #f0ece4; }
+
+.custom-pools {
+    margin-top: 2rem;
+    padding: 1.5rem;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.custom-pools-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    margin-top: 1rem;
+}
+
+.map-pool-head-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.pool-badge.custom {
+    background: #8d6cc8;
+    color: #f4f0e6;
+    font-size: 0.7rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 8px;
+    vertical-align: middle;
+    margin-left: 0.4rem;
+}
+
+.map-custom-pools {
+    margin-top: 0.25rem;
+}
+
+/* ============================================================================
+   CIV TIERLIST PROFILE (tier of one civ across all tierlist types/subtypes)
+   ============================================================================ */
+
+.civ-tierlist-profile {
+    background: white;
+    padding: 1.5rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin-bottom: 2rem;
+}
+
+.civ-profile-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.civ-profile-head h3 {
+    margin: 0;
+    color: #2c3e50;
+}
+
+.civ-profile-flag {
+    width: 68px;
+    height: 47px;
+    border-radius: 6px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+    object-fit: cover;
+}
+
+.civ-profile-rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.civ-profile-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.45rem 0.25rem;
+    border-bottom: 1px dashed #ecf0f1;
+}
+
+.civ-profile-label {
+    font-size: 0.95rem;
+    color: #16324f;
+}
+
+.tier-badge {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 0.4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    font-weight: bold;
+    font-family: 'Trajan Pro', 'Times New Roman', serif;
+    font-size: 1.05rem;
+    color: #fff;
+    background: #7d99b5;
+}
+
+.tier-badge.tier-unassigned {
+    background: #e9ecef;
+    color: #868e96;
+}
+
+body.theme-parchment .civ-tierlist-profile { background: #fdfaf2; }
+body.theme-parchment .civ-profile-head h3 { color: #6b5230; }
+body.theme-parchment .civ-profile-label { color: #4a3b26; }
+body.theme-parchment .civ-profile-row { border-bottom-color: #d9c9a0; }
+body.theme-classic-white .civ-tierlist-profile { background: #ffffff; }
+body.theme-bayeux-blue .civ-tierlist-profile {
+    background-color: #0a2038;
+    border: 3px double rgba(243, 190, 110, 0.35);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+body.theme-bayeux-blue .civ-profile-head h3 { color: #f3be6e; }
+body.theme-bayeux-blue .civ-profile-label { color: #f0ece4; }
+body.theme-bayeux-blue .civ-profile-row { border-bottom-color: rgba(243, 190, 110, 0.12); }
+body.theme-bayeux-blue .tier-badge.tier-unassigned { background: rgba(0,0,0,0.35); color: rgba(240,236,228,0.6); }
+
+/* Theme variants for the new panels */
+body.theme-parchment .custom-pools {
+    background-color: #fdfaf2;
+    background-image: url('Images/parchment-texture.svg');
+    background-size: 420px;
+    border: 3px double rgba(101, 79, 0, 0.45);
+    box-shadow: 0 2px 6px rgba(60, 40, 10, 0.12);
+}
+
+body.theme-classic-white .custom-pools {
+    background: #ffffff;
+    border: 3px double rgba(101, 79, 0, 0.38);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+body.theme-bayeux-blue .custom-pools {
+    background-color: #0a2038;
+    border: 3px double rgba(243, 190, 110, 0.35);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+body.theme-bayeux-blue .quick-match-setup-desc { color: #f0ece4; }
+body.theme-parchment .quick-match-setup-desc { color: #6b5a33; }

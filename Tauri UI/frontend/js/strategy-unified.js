@@ -533,7 +533,7 @@ function nextAgeRomanAtIndex(tbody, rowIndex) {
 }
 
 // Remove row (local)
-function removeRowLocal(button) {
+async function removeRowLocal(button) {
     const row = button.closest('tr');
     const tbody = row.parentNode;
 
@@ -543,7 +543,7 @@ function removeRowLocal(button) {
         return;
     }
 
-    if (confirm('Remove this row?')) {
+    if (await confirmAction('Remove this row?')) {
         row.remove();
         updateLocalRowNumbers();
     }

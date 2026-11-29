@@ -41,6 +41,121 @@ if (isTauriApp) {
         return window.__TAURI__ && window.__TAURI__.fs;
     }
 
+    // Known build order files per civilization (we cannot list directories via fetch).
+    // Module-level registry shared by loadAllCivBuildOrders and scanAllBuildOrdersForOpponents.
+    const knownBuildOrders = window.knownBuildOrders = {
+        'abbasid': [
+            '2-tc-standard.json',
+            'abbassid-3-tc-fc-into-camels.json',
+            's11-abba-eco-wing-2tc.json',
+            'test-1.json',
+            'test-2.json'
+        ],
+        'ayyubids': [
+            '2-tc-zenagos.json',
+            'ayyu-test.json',
+            'beasty-ayyubids-fc.json',
+            'fc.json',
+            'feudal-aggro.json'
+        ],
+        'byzantines': [
+            '5-cisterns-grand-winery.json',
+            'fast-5-cisterns.json',
+            'hippo-aggression.json'
+        ],
+        'chinese': [
+            '1tc-io-song-valdemar.json',
+            '2tc-no-io-song.json',
+            '2tc-no-io-tang.json',
+            '2tc-song-valdemar.json',
+            'dark-age-spearman-io-fast.json',
+            'dark-age-spearmen-io-slow.json',
+            'fast-feudal-no-ui-zhu-ge-nu-all-in.json',
+            'fc-song-io.json',
+            'fc-song-no-io.json',
+            'fc-song-valdemar.json',
+            'vortix-openning-no-io-ps.json'
+        ],
+        'delhi': [
+            'dof-mass-ghazi.json'
+        ],
+        'english': [
+            '2-tc-fc-classic.json',
+            'lb-all-in.json'
+        ],
+        'french': [
+            'dark-age-wheelbarrow-into-trade.json',
+            'dark-age-wheelbarrow-ps.json',
+            'fast-feudal-knight-attack-valdemar.json',
+            'fast-pro-scouts-valdemar.json',
+            'feudal-trade.json',
+            'wheelbarrow-into-ps-beasty.json'
+        ],
+        'french-jd': [],
+        'golden-horde': [],
+        'house-of-lancaster': [
+            'kings-feudal-push.json',
+            'manor-boom-fc.json'
+        ],
+        'hre': [
+            '2-tc.json',
+            'dark-age-spearmen.json',
+            'dark-age-wheelbarrow.json',
+            'fast-imp.json',
+            'fc-burger.json'
+        ],
+        'japanese': [
+            'dark-age-spearmen-opening.json',
+            'fast-castle-bannerman.json',
+            'fast-castle-classic.json',
+            'fast-castle-towara-takezaiku.json',
+            'feudal-classic-opening.json',
+            'feudal-yumi-stone-opening.json',
+            'japanese-dark-age-fishing-order.json',
+            'japanese-faster-fc.json',
+            'two-tc.json'
+        ],
+        'knights-templar': [],
+        'macedonian-dynasty': [
+            'gw-beasty-opening.json',
+            'ps.json'
+        ],
+        'mali': [],
+        'mongols': [
+            'dark-age-horsemen.json',
+            'feudal-aggro-keshik-into-trade.json',
+            'feudal-aggro-khan-hunter.json',
+            'feudal-rush.json',
+            'tower-rush-into-trade.json'
+        ],
+        'order-of-the-dragon': [],
+        'ottoman': [],
+        'rus': [
+            'feudal-pro-scouts.json',
+            'golden-gate-fc-pro-scouts.json'
+        ],
+        'sengoku-daimyo': [
+            '2xyatai-opening.json',
+            'fast-castle-with-tower.json'
+        ],
+        'tughlaq-dynasty': [],
+        'vikings': [],
+        'scots': [],
+        'zhu-xi': [
+            '2-tc-song.json',
+            '2tc-tang-pilsen.json',
+            'dark-age-rush-fast.json',
+            'dark-age-rush-slow.json',
+            'dark-age-wheelbarrow-into-ps.json',
+            'fast-castle-pilsen-3-scouts.json',
+            'fc-ps.json',
+            'feudal-aggro-crackedy.json',
+            'feudal-pro-scouts-horseman-or-mia.json',
+            'full-water-zhu-xi-valdemar.json',
+            'pro-scouts-fc-delayed-valdemar-s9.json'
+        ]
+    };
+
     // ============================================================================
     // FETCH-BASED FILE READING (for embedded assets)
     // ============================================================================
@@ -141,120 +256,6 @@ if (isTauriApp) {
 
         let totalBuildOrders = 0;
 
-        // Known build order files per civilization (since we can't list directories via fetch)
-        // This is populated from the actual file structure - we iterate over these keys directly
-        const knownBuildOrders = {
-            'abbasid': [
-                '2-tc-standard.json',
-                'abbassid-3-tc-fc-into-camels.json',
-                's11-abba-eco-wing-2tc.json',
-                'test-1.json',
-                'test-2.json'
-            ],
-            'ayyubids': [
-                '2-tc-zenagos.json',
-                'ayyu-test.json',
-                'beasty-ayyubids-fc.json',
-                'fc.json',
-                'feudal-aggro.json'
-            ],
-            'byzantines': [
-                '5-cisterns-grand-winery.json',
-                'fast-5-cisterns.json',
-                'hippo-aggression.json'
-            ],
-            'chinese': [
-                '1tc-io-song-valdemar.json',
-                '2tc-no-io-song.json',
-                '2tc-no-io-tang.json',
-                '2tc-song-valdemar.json',
-                'dark-age-spearman-io-fast.json',
-                'dark-age-spearmen-io-slow.json',
-                'fast-feudal-no-ui-zhu-ge-nu-all-in.json',
-                'fc-song-io.json',
-                'fc-song-no-io.json',
-                'fc-song-valdemar.json',
-                'vortix-openning-no-io-ps.json'
-            ],
-            'delhi': [
-                'dof-mass-ghazi.json'
-            ],
-            'english': [
-                '2-tc-fc-classic.json',
-                'lb-all-in.json'
-            ],
-            'french': [
-                'dark-age-wheelbarrow-into-trade.json',
-                'dark-age-wheelbarrow-ps.json',
-                'fast-feudal-knight-attack-valdemar.json',
-                'fast-pro-scouts-valdemar.json',
-                'feudal-trade.json',
-                'wheelbarrow-into-ps-beasty.json'
-            ],
-            'french-jd': [],
-            'golden-horde': [],
-            'house-of-lancaster': [
-                'kings-feudal-push.json',
-                'manor-boom-fc.json'
-            ],
-            'hre': [
-                '2-tc.json',
-                'dark-age-spearmen.json',
-                'dark-age-wheelbarrow.json',
-                'fast-imp.json',
-                'fc-burger.json'
-            ],
-            'japanese': [
-                'dark-age-spearmen-opening.json',
-                'fast-castle-bannerman.json',
-                'fast-castle-classic.json',
-                'fast-castle-towara-takezaiku.json',
-                'feudal-classic-opening.json',
-                'feudal-yumi-stone-opening.json',
-                'japanese-dark-age-fishing-order.json',
-                'japanese-faster-fc.json',
-                'two-tc.json'
-            ],
-            'knights-templar': [],
-            'macedonian-dynasty': [
-                'gw-beasty-opening.json',
-                'ps.json'
-            ],
-            'mali': [],
-            'mongols': [
-                'dark-age-horsemen.json',
-                'feudal-aggro-keshik-into-trade.json',
-                'feudal-aggro-khan-hunter.json',
-                'feudal-rush.json',
-                'tower-rush-into-trade.json'
-            ],
-            'order-of-the-dragon': [],
-            'ottoman': [],
-            'rus': [
-                'feudal-pro-scouts.json',
-                'golden-gate-fc-pro-scouts.json'
-            ],
-            'sengoku-daimyo': [
-                '2xyatai-opening.json',
-                'fast-castle-with-tower.json'
-            ],
-            'tughlaq-dynasty': [],
-            'vikings': [],
-            'scots': [],
-            'zhu-xi': [
-                '2-tc-song.json',
-                '2tc-tang-pilsen.json',
-                'dark-age-rush-fast.json',
-                'dark-age-rush-slow.json',
-                'dark-age-wheelbarrow-into-ps.json',
-                'fast-castle-pilsen-3-scouts.json',
-                'fc-ps.json',
-                'feudal-aggro-crackedy.json',
-                'feudal-pro-scouts-horseman-or-mia.json',
-                'full-water-zhu-xi-valdemar.json',
-                'pro-scouts-fc-delayed-valdemar-s9.json'
-            ]
-        };
 
         // Iterate over all civilizations defined in knownBuildOrders
         for (const [civId, buildOrderFiles] of Object.entries(knownBuildOrders)) {
@@ -266,8 +267,10 @@ if (isTauriApp) {
             // Load embedded build orders
             for (const fileName of buildOrderFiles) {
                 const boPath = `build-order-data/${civId}/${fileName}`;
-                const boData = await fetchJsonFile(boPath);
-                if (boData && boData.name) {
+                const raw = await window.readFileSystemFile(`build-order-data/${civId}`, fileName);
+                let boData = null;
+                try { boData = raw ? JSON.parse(raw) : null; } catch (e) { boData = null; }
+                if (boData && boData.name && !boData.deleted) {
                     window.buildOrderDatabase[civId][boData.name] = boData;
                     totalBuildOrders++;
                 }
@@ -348,7 +351,19 @@ if (isTauriApp) {
         'order-of-the-dragon', 'ottoman', 'rus', 'sengoku-daimyo', 'tughlaq-dynasty', 'vikings', 'scots', 'zhu-xi'
     ];
 
-    // Load all matchup data for all civilizations
+    // Merge one opponent matchup: APPDATA (user) wins for notes, build orders are unioned
+    function mergeOpponentMatchup(embedded, appdata) {
+        if (!embedded) return appdata;
+        if (!appdata) return embedded;
+        const merged = { ...embedded, ...appdata };
+        const boSet = new Set([...(embedded.buildOrders || []), ...(appdata.buildOrders || [])]);
+        merged.buildOrders = [...boSet];
+        return merged;
+    }
+
+    // Load all matchup data for all civilizations.
+    // Embedded assets are the base; user-saved APPDATA files are merged on top
+    // so a sync never drops user notes (user data is authoritative, see AGENTS.md).
     window.loadAllMatchupData = async function() {
         console.log('Tauri adapter: loadAllMatchupData called');
         const matchupData = {};
@@ -357,11 +372,29 @@ if (isTauriApp) {
             try {
                 const path = `matchup/${civId}-matchups.json`;
                 const data = await fetchJsonFile(path);
-                if (data) {
-                    // Extract the nested structure correctly
-                    matchupData[civId] = data[civId] || {};
-                    console.log(`Tauri adapter: Loaded matchups for: ${civId}`);
+                let civMatchups = (data && data[civId]) || {};
+
+                // Merge user-saved APPDATA matchups over the embedded ones
+                if (window.readFileSystemFile) {
+                    const userContent = await window.readFileSystemFile('matchup', `${civId}-matchups.json`);
+                    if (userContent) {
+                        try {
+                            const userData = JSON.parse(userContent);
+                            const userMatchups = (userData && userData[civId]) || {};
+                            const merged = {};
+                            const allOpponents = new Set([...Object.keys(civMatchups), ...Object.keys(userMatchups)]);
+                            allOpponents.forEach(opp => {
+                                merged[opp] = mergeOpponentMatchup(civMatchups[opp], userMatchups[opp]);
+                            });
+                            civMatchups = merged;
+                        } catch (parseError) {
+                            console.warn(`Tauri adapter: Could not parse APPDATA matchups for ${civId}:`, parseError.message);
+                        }
+                    }
                 }
+
+                matchupData[civId] = civMatchups;
+                console.log(`Tauri adapter: Loaded matchups for: ${civId}`);
             } catch (error) {
                 console.warn(`Tauri adapter: Could not load matchups for ${civId}:`, error.message);
                 matchupData[civId] = {};
@@ -377,15 +410,16 @@ if (isTauriApp) {
         console.log('Tauri adapter: scanAllBuildOrdersForOpponents called');
         const buildOrdersData = [];
 
-        // Use knownBuildOrders from the loadAllCivBuildOrders function
+        // Use the module-level knownBuildOrders registry
         for (const [civId, buildOrderFiles] of Object.entries(knownBuildOrders)) {
             if (buildOrderFiles.length === 0) continue;
 
             for (const fileName of buildOrderFiles) {
                 const boPath = `build-order-data/${civId}/${fileName}`;
                 try {
-                    const buildOrderData = await fetchJsonFile(boPath);
-                    if (buildOrderData && buildOrderData.opponents &&
+                    const rawScan = await window.readFileSystemFile(`build-order-data/${civId}`, fileName);
+                    const buildOrderData = rawScan ? JSON.parse(rawScan) : null;
+                    if (buildOrderData && !buildOrderData.deleted && buildOrderData.opponents &&
                         Array.isArray(buildOrderData.opponents) &&
                         buildOrderData.opponents.length > 0) {
                         buildOrdersData.push({
@@ -398,6 +432,35 @@ if (isTauriApp) {
                     }
                 } catch (error) {
                     console.warn(`Tauri adapter: Could not parse ${fileName}:`, error.message);
+                }
+            }
+        }
+
+        // Also scan user-created build orders from APPDATA
+        if (hasTauriFs() && typeof window.listUserBuildOrders === 'function') {
+            for (const civId of Object.keys(knownBuildOrders)) {
+                try {
+                    const userFiles = await window.listUserBuildOrders(civId);
+                    for (const fileName of userFiles) {
+                        try {
+                            const content = await window.readFileSystemFile(`build-order-data/${civId}`, fileName);
+                            if (content) {
+                                const buildOrderData = JSON.parse(content);
+                                if (buildOrderData && Array.isArray(buildOrderData.opponents) && buildOrderData.opponents.length > 0) {
+                                    buildOrdersData.push({
+                                        civId: civId,
+                                        buildOrderName: buildOrderData.name || fileName.replace('.json', ''),
+                                        opponents: buildOrderData.opponents,
+                                        fileName: fileName
+                                    });
+                                }
+                            }
+                        } catch (parseError) {
+                            console.warn(`Tauri adapter: Could not parse user build order ${fileName}:`, parseError.message);
+                        }
+                    }
+                } catch (error) {
+                    console.warn(`Tauri adapter: Error scanning user build orders for ${civId}:`, error.message);
                 }
             }
         }
@@ -428,6 +491,13 @@ if (isTauriApp) {
             values: async function*() {
                 // For now, return empty - directory listing not supported via fetch
                 console.log('Tauri adapter: Directory listing via fetch not implemented');
+            },
+
+            removeEntry: async function(fileName) {
+                if (typeof window.deleteFileSystemFile === 'function') {
+                    return window.deleteFileSystemFile(basePath, fileName);
+                }
+                throw new Error('removeEntry is not supported in this mode');
             }
         };
     }
@@ -709,6 +779,41 @@ if (isTauriApp) {
         }
     };
 
+    // Delete a file: removes the APPDATA copy and the localStorage fallback.
+    // If the same path also exists as an embedded asset, a tombstone is
+    // written to APPDATA so loaders (which prefer APPDATA over fetch) skip it.
+    window.deleteFileSystemFile = async function(directory, fileName) {
+        const relativePath = `${directory}/${fileName}`;
+        console.log(`Tauri adapter: deleteFileSystemFile called for ${relativePath}`);
+        let removedFromAppData = false;
+
+        if (hasTauriFs()) {
+            const fsApi = window.__TAURI__.fs;
+            const exists = await fsApi.exists(relativePath, { baseDir: BaseDirectory.AppData });
+            if (exists) {
+                await fsApi.remove(relativePath, { baseDir: BaseDirectory.AppData });
+                removedFromAppData = true;
+                console.log(`Tauri adapter: Removed from APPDATA: ${relativePath}`);
+            }
+        }
+
+        try { localStorage.removeItem(`tauri-file:${relativePath}`); } catch (e) { /* ignore */ }
+
+        // Embedded asset with the same path? -> tombstone so it stays hidden
+        let embeddedExists = false;
+        try {
+            const response = await fetch(relativePath);
+            embeddedExists = response.ok;
+        } catch (e) { embeddedExists = false; }
+
+        if (embeddedExists && hasTauriFs()) {
+            await window.writeFileSystemFile(directory, fileName, JSON.stringify({ deleted: true }, null, 2));
+            console.log(`Tauri adapter: Wrote deletion tombstone for embedded file: ${relativePath}`);
+        }
+
+        return removedFromAppData || embeddedExists;
+    };
+
     // List files in a directory (for loading user-created build orders)
     window.listUserBuildOrders = async function(civId) {
         if (!hasTauriFs()) {
@@ -750,6 +855,81 @@ if (isTauriApp) {
     console.log('Tauri adapter: Global flags set');
 
     // ============================================================================
+    // WINDOW STATE PERSISTENCE (restore last size/position, save on change)
+    // ============================================================================
+
+    const WINDOW_STATE_FILE = 'window-state.json';
+    let windowStateSaveTimer = null;
+
+    async function initWindowState() {
+        try {
+            const winApi = window.__TAURI__ && window.__TAURI__.window;
+            if (!winApi || typeof winApi.getCurrentWindow !== 'function') return;
+            const win = winApi.getCurrentWindow();
+
+            // Restore last saved state (if any)
+            let state = null;
+            try {
+                const content = await window.__TAURI__.core.invoke('read_app_file', { fileName: WINDOW_STATE_FILE });
+                if (content) state = JSON.parse(content);
+            } catch (e) {
+                console.warn('Tauri adapter: could not read window state:', e);
+            }
+            // Windows reports (-32000, -32000) + a tiny size when the window is
+            // minimized — never restore such a state, and require sane sizes
+            const MIN_W = 800, MIN_H = 600;
+            const isSentinelPos = (x, y) => x <= -30000 || y <= -30000;
+            if (state && typeof state.width === 'number' && typeof state.height === 'number' &&
+                state.width >= MIN_W && state.height >= MIN_H) {
+                try {
+                    const Size = winApi.PhysicalSize;
+                    await win.setSize(Size ? new Size(state.width, state.height)
+                                            : { type: 'Physical', width: state.width, height: state.height });
+                    if (typeof state.x === 'number' && typeof state.y === 'number' &&
+                        !isSentinelPos(state.x, state.y)) {
+                        const Pos = winApi.PhysicalPosition;
+                        await win.setPosition(Pos ? new Pos(state.x, state.y)
+                                                  : { type: 'Physical', x: state.x, y: state.y });
+                    }
+                    if (state.maximized && typeof win.maximize === 'function') await win.maximize();
+                    console.log('Tauri adapter: restored window state', state);
+                } catch (e) {
+                    console.warn('Tauri adapter: could not apply window state:', e);
+                }
+            } else if (state) {
+                console.log('Tauri adapter: ignored bogus window state', state);
+            }
+
+            // Persist size/position on move/resize (debounced)
+            async function saveWindowState() {
+                try {
+                    const minimized = typeof win.isMinimized === 'function' ? await win.isMinimized() : false;
+                    if (minimized) return; // Windows reports (-32000,-32000) + tiny size while minimized
+                    const size = await win.outerSize();
+                    const pos = await win.outerPosition();
+                    if (pos.x <= -30000 || pos.y <= -30000) return; // off-screen sentinel
+                    const maximized = typeof win.isMaximized === 'function' ? await win.isMaximized() : false;
+                    const payload = JSON.stringify(
+                        { width: size.width, height: size.height, x: pos.x, y: pos.y, maximized },
+                        null, 2
+                    );
+                    await window.__TAURI__.core.invoke('write_app_file', { fileName: WINDOW_STATE_FILE, content: payload });
+                } catch (e) {
+                    console.warn('Tauri adapter: could not save window state:', e);
+                }
+            }
+            function scheduleWindowStateSave() {
+                if (windowStateSaveTimer) clearTimeout(windowStateSaveTimer);
+                windowStateSaveTimer = setTimeout(saveWindowState, 500);
+            }
+            if (typeof win.onResized === 'function') win.onResized(scheduleWindowStateSave);
+            if (typeof win.onMoved === 'function') win.onMoved(scheduleWindowStateSave);
+        } catch (e) {
+            console.warn('Tauri adapter: window state init failed:', e);
+        }
+    }
+
+    // ============================================================================
     // AUTO-LOAD DATA AFTER DOM IS READY
     // ============================================================================
 
@@ -763,6 +943,9 @@ if (isTauriApp) {
 
     async function loadTauriData() {
         console.log('Tauri adapter: Loading data...');
+
+        // Restore/persist window size and position
+        initWindowState();
 
         // Update status UI
         if (typeof updateFileAccessStatus === 'function') {
